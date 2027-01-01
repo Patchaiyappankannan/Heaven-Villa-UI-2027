@@ -21,6 +21,7 @@ export default function Admin() {
   const [sessionChecked, setSessionChecked] = useState(false);
   const [data, setData] = useState(null);
   const [tab, setTab] = useState(history.state?.adminTab || tabs[0]);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -277,22 +278,37 @@ export default function Admin() {
   }
 
   return (
-    <div className="shell">
-      <aside className="side">
-        <img src="/logo.jpeg" alt="Lé Heaven Inn" />
-        {tabs.map((t) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => {
+    <>
+      <button type="button" className="admin-menu-toggle" aria-label={menuOpen ? 'Close admin menu' : 'Open admin menu'} aria-controls="admin-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        <span /><span /><span />
+      </button>
+      <div className="shell">
+      {menuOpen && <button type="button" className="admin-menu-overlay" aria-label="Close admin menu" onClick={() => setMenuOpen(false)} />}
+      <aside id="admin-menu" className={`side ${menuOpen ? 'open' : ''}`}>
+        <div className="admin-menu-header">
+          <img src="/logo.jpeg" alt="Lé Heaven Inn" />
+          <div><span>Administration</span><strong>Lé Heaven Inn</strong></div>
+        </div>
+        <p className="admin-menu-label">Menu</p>
+        {tabs.map((t, index) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => {
           setTab(t);
+          setMenuOpen(false);
           history.replaceState({ ...history.state, adminTab: t }, '', location.href);
           setMessage('');
-        }}>{t}</button>)}
-        <a href="/#home">View website</a>
+        }}><span className="admin-tab-index">{String(index + 1).padStart(2, '0')}</span><span>{t}</span></button>)}
+        <div className="admin-menu-actions">
+        <a href="/#home" onClick={() => setMenuOpen(false)}><span aria-hidden="true">↗</span>View website</a>
         <button onClick={async () => {
           const result = await Swal.fire({
             icon: 'question', title: 'Log out?', showCancelButton: true,
             confirmButtonText: 'Log out', cancelButtonText: 'Stay',
           });
-          if (result.isConfirmed) logout();
-        }}>Log out</button>
+          if (result.isConfirmed) {
+            setMenuOpen(false);
+            logout();
+          }
+        }}><span aria-hidden="true">↪</span>Log out</button>
+        </div>
       </aside>
       <main className="admin">
         <h2>{tab}</h2>
@@ -336,7 +352,7 @@ export default function Admin() {
         {tab === 'Rooms' && (
           <div className="panel">
             <h3>Room availability</h3>
-            <div className="grid" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))', maxWidth: '30rem' }}>
+            <div className="grid availability-grid">
               <label>Check-in<input type="date" value={availabilityFrom} onChange={(e) => setAvailabilityFrom(e.target.value)} /></label>
               <label>Check-out<input type="date" min={availabilityFrom} value={availabilityTo} onChange={(e) => setAvailabilityTo(e.target.value)} /></label>
             </div>
@@ -439,6 +455,7 @@ export default function Admin() {
           </div>
         )}
       </main>
-    </div>
+      </div>
+    </>
   );
 }
