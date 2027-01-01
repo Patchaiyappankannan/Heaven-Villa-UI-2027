@@ -5,6 +5,7 @@ import Photo from './Photo.jsx';
 import Admin from './Admin.jsx';
 import Gallery from './Gallery.jsx';
 import * as defaults from './content';
+import { useOffer } from './OfferContext.jsx';
 
 const menu = [['home', 'Home'], ['facilities', 'Facilities'], ['rooms', 'Rooms'], ['gallery', 'Gallery'], ['contact', 'Contact']];
 
@@ -31,8 +32,7 @@ function FacilityIcon({ name }) {
 export default function App() {
   const [hash, setHash] = useState(location.hash);
   const [open, setOpen] = useState(false);
-  const [offerOpen, setOfferOpen] = useState(true);
-  const [offerShown, setOfferShown] = useState(false);
+  const { offer, isVisible, closeOffer } = useOffer();
   useEffect(() => {
     const update = () => setHash(location.hash);
     addEventListener('hashchange', update);
@@ -70,14 +70,6 @@ export default function App() {
   }, [isAdmin]);
   const { facilities, contact } = content;
   const displayImages = content.images || defaults.images;
-  const offer = { ...defaults.offer, ...(content.offer || {}) };
-  const todayKolkata = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const offerEnabled = offer.enabled === true || offer.enabled === 'true';
-  const offerActive = offerEnabled && (!offer.startDate || todayKolkata >= offer.startDate) &&
-    (!offer.endDate || todayKolkata <= offer.endDate);
-  useEffect(() => {
-    if (offerActive) setOfferShown(true);
-  }, [offerActive]);
   useEffect(() => {
     if (!isAdmin) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [isAdmin]);
@@ -128,13 +120,13 @@ export default function App() {
           <li><a className="cta" href="#rooms" onClick={() => setOpen(false)}>Book now</a></li>
         </ul>
       </nav>
-      {offerOpen && offerShown && (
+      {isVisible && (
         <div className="offer-modal" role="presentation">
           <div className="offer-dialog" role="dialog" aria-modal="true" aria-label={offer.title || 'Special offer'}>
             <button className="offer-modal-close" type="button" aria-label="Close offer" onClick={() => {
-              setOfferOpen(false);
+              closeOffer();
             }}>×</button>
-            <img src={offer.image || defaults.offer.image} alt={offer.title || 'Special offer'} />
+            <img src={offer.image} alt={offer.title || 'Special offer'} />
             {(offer.title || offer.description) && <div className="offer-dialog-copy">
               {offer.title && <h2>{offer.title}</h2>}
               {offer.description && <p>{offer.description}</p>}

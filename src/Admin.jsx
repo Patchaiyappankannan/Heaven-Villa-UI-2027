@@ -103,7 +103,7 @@ export default function Admin() {
       facilities: c.facilities.map((f) => f.join(' | ')).join('\n'),
       images: c.images || defaults.images,
       heroImages: c.heroImages || c.images?.hero || defaults.heroImages,
-      offer: { ...defaults.offer, ...(c.offer || {}) },
+      offer: c.offer || {},
     });
   }
   async function deleteHeroImage(src, index) {
@@ -252,6 +252,7 @@ export default function Admin() {
         facilities, contact: data.contact, images: data.images, heroImages: data.heroImages, offer: data.offer,
       });
       localStorage.setItem('websiteContentRevision', String(Date.now()));
+      dispatchEvent(new Event('websiteContentRevision'));
     }, 'Website updated');
   };
   async function setOfferEnabled(enabled) {
@@ -260,6 +261,7 @@ export default function Admin() {
     try {
       await call('/admin/offer-enabled', 'PUT', { enabled });
       localStorage.setItem('websiteContentRevision', String(Date.now()));
+      dispatchEvent(new Event('websiteContentRevision'));
       await Swal.fire({
         toast: true,
         position: 'top-end',

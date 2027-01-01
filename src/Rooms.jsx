@@ -78,7 +78,7 @@ export default function Rooms({ contact, roomImages }) {
         <div className="map-heading">
           <p className="map-kicker">Location</p>
           <h2 id="map-title">Find Lé Heaven Inn</h2>
-          <p>Peaceful stay near Serenity Beach, Kottakuppam.</p>
+          <p>Universal Farm House, 7th Cross, Edayanchavadi Road, Auroville, Pondicherry 605101.</p>
         </div>
         <div className="map-layout">
           <div className="map-info">

@@ -19,15 +19,5 @@ export const images = {
   ],
   home: '/photos/villa.jpg',
   rooms: { 1: '/photos/villa.jpg', 2: '/photos/mezzanine-room.png', 3: '/photos/room.png' },
-  offer: '/photos/new-year-offer.jpeg',
 };
 export const heroImages = ['/photos/hero1.jpg', '/photos/hero2.jpg', '/photos/hero3.jpg'];
-export const offer = {
-  enabled: true,
-  title: 'New Year 2027 Offer',
-  description: '',
-  image: '/photos/new-year-offer.jpeg',
-  startDate: '2026-12-20',
-  endDate: '2027-01-10',
-  buttonText: 'Book this offer',
-};
