@@ -57,9 +57,9 @@ export default function Gallery() {
               aria-label={offset === 0 ? `Gallery image ${index + 1}` : `Show gallery image ${index + 1}`}
               aria-current={offset === 0}
             >
-              <img src={`/photos/${image.name}.${image.ext}`} alt={`Heaven Villa gallery ${index + 1}`} loading="lazy" decoding="async" />
+              <img src={`/photos/${image.name}.${image.ext}`} alt={`Lé Heaven Inn gallery ${index + 1}`} loading="lazy" decoding="async" />
               <span className="gallery-caption">
-                <small>Heaven Villa</small>
+                <small>Lé Heaven Inn</small>
                 <strong>{String(index + 1).padStart(2, '0')}</strong>
               </span>
             </button>

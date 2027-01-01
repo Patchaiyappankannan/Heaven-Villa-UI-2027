@@ -15,6 +15,9 @@ const facilityIcons = {
   'Air conditioning': 'M12 2v20M4.2 6.5l15.6 11M4.2 17.5l15.6-11M8 4l4 3 4-3M8 20l4-3 4 3M3 10l4 1-1-4M21 14l-4-1 1 4M3 14l4-1-1 4M21 10l-4 1 1-4',
   Kitchen: 'M7 2v7M4 2v7a3 3 0 0 0 6 0V2M7 9v13M16 2v20M16 2c4 2 5 7 0 10',
   Garden: 'M12 22V10M12 10C6 10 3 7 3 3c5 0 9 2 9 7Zm0 4c6 0 9-3 9-7-5 0-9 2-9 7Z',
+  'Swimming pool': 'M2 16c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1M2 20c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1M7 12V7h5l3 5M7 7l-2-2M5 12h13',
+  'Extra beds': 'M3 7v10M3 12h18M21 7v10M7 7h5a3 3 0 0 1 3 3v2H7V7Z',
+  'Dental kit': 'M12 3c-2.5-1.5-5.5-.5-6 2-.7 3.2 1.2 5.2 2 7.8.7 2.2.5 5.2 2.2 5.2 1.2 0 1.1-3.2 1.8-4.5.7 1.3.6 4.5 1.8 4.5 1.7 0 1.5-3 2.2-5.2.8-2.6 2.7-4.6 2-7.8-.5-2.5-3.5-3.5-6-2Z',
 };
 
 function FacilityIcon({ name }) {
@@ -28,6 +31,7 @@ function FacilityIcon({ name }) {
 export default function App() {
   const [hash, setHash] = useState(location.hash);
   const [open, setOpen] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(true);
   useEffect(() => {
     const update = () => setHash(location.hash);
     addEventListener('hashchange', update);
@@ -89,18 +93,33 @@ export default function App() {
   return (
     <>
       <nav>
-        <a href="#home"><img src="/logo.png" alt="Heaven Villa home" /></a>
-        <button className="toggle" aria-expanded={open} onClick={() => setOpen(!open)}>Menu</button>
+        <a className="nav-brand" href="#home">
+          <img src="/logo.jpeg" alt="Lé Heaven Inn home" />
+          <span className="nav-brand-copy"><strong>Lé Heaven Inn</strong><small>Eco-Friendly Villa</small></span>
+        </a>
+        <button className="toggle" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </button>
         <ul className={open ? 'open' : ''}>
           {menu.map(([id, label]) => <li key={id}><a href={'#' + id} className={active === id ? 'on' : ''} onClick={() => setOpen(false)}>{label}</a></li>)}
           <li><a className="cta" href="#rooms" onClick={() => setOpen(false)}>Book now</a></li>
         </ul>
       </nav>
+      {offerOpen && (
+        <div className="offer-modal" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setOfferOpen(false)}>
+          <div className="offer-dialog" role="dialog" aria-modal="true" aria-label="New Year 2027 offer">
+            <button className="offer-modal-close" type="button" aria-label="Close offer" onClick={() => setOfferOpen(false)}>×</button>
+            <img src="/photos/new-year-offer.jpeg" alt="Lé Heaven Inn New Year 2027 offer" />
+          </div>
+        </div>
+      )}
           <Hero />
           <section id="facilities" className="wrap facilities-section">
             <div className="facilities-heading">
               <p>Everything for a comfortable stay</p>
-              <h2>Facilities at Heaven Villa</h2>
+              <h2>Facilities at Lé Heaven Inn</h2>
               <span>Thoughtful essentials for relaxed family stays, quiet mornings and easy evenings.</span>
             </div>
             <ul className="facilities">
@@ -136,7 +155,7 @@ export default function App() {
           </section>
           <section id="gallery" className="wrap gallery-section">
             <div className="gallery-heading">
-              <p>Inside Heaven Villa</p>
+              <p>Inside Lé Heaven Inn</p>
               <h2>Explore our gallery</h2>
               <span>Warm interiors, calm spaces and private moments — see the villa before you arrive.</span>
             </div>
@@ -145,15 +164,15 @@ export default function App() {
           <footer id="contact">
             <div className="footer-grid">
               <div className="footer-brand">
-                <img src="/logo.png" alt="Heaven Villa" />
+                <img src="/logo.jpeg" alt="Lé Heaven Inn" />
                 <p>Private villa stay near Serenity Beach, Pondicherry.</p>
                 <span>Quiet mornings • Calm evenings • Your own space</span>
               </div>
               <div className="footer-contact">
-                <p className="footer-kicker">Contact Heaven Villa</p>
+                <p className="footer-kicker">Contact Lé Heaven Inn</p>
                 <h2>Plan your stay</h2>
                 <address>{displayedAddress}</address>
-                <a className="footer-map" href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(displayedAddress)} target="_blank" rel="noreferrer">
+                <a className="footer-map" href="https://www.google.com/maps?q=11.988733,79.7948084&z=17&hl=en" target="_blank" rel="noreferrer">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>
                   Open in Google Maps
                 </a>
@@ -177,8 +196,8 @@ export default function App() {
               </div>
             </div>
             <div className="footer-bottom">
-              <span>© {new Date().getFullYear()} Heaven Villa. All rights reserved. Developed by Patchaiyappan Kannan.</span>
-              <span>Heaven Villa • Pondicherry</span>
+              <span>© {new Date().getFullYear()} Lé Heaven Inn. All rights reserved. Developed by Patchaiyappan Kannan.</span>
+              <span>Lé Heaven Inn • Pondicherry</span>
             </div>
           </footer>
           <a
@@ -186,7 +205,7 @@ export default function App() {
             href="https://wa.me/919600201004?text=Hello%20Heaven%20Villa%2C%20I%20would%20like%20to%20know%20more%20about%20your%20stay."
             target="_blank"
             rel="noreferrer"
-            aria-label="Chat with Heaven Villa on WhatsApp"
+            aria-label="Chat with Lé Heaven Inn on WhatsApp"
           >
             <svg viewBox="0 0 32 32" aria-hidden="true">
               <path d="M16 3A13 13 0 0 0 5.1 22.8L3 29l6.4-2A13 13 0 1 0 16 3Zm0 23.7a10.7 10.7 0 0 1-5.5-1.5l-.4-.2-3.8 1.2 1.2-3.7-.3-.4A10.7 10.7 0 1 1 16 26.7Zm5.9-8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.8-1.8-2.1-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.9 5.2.8.4 1.5.6 2 .7.8.3 1.6.2 2.2.1.7-.1 1.9-.8 2.2-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.6-.4Z"/>

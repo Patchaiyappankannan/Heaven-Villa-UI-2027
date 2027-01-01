@@ -14,6 +14,10 @@ export default function Booking({ room }) {
   const nights = f.from && f.to ? Math.round((new Date(f.to) - new Date(f.from)) / 86400000) : 0;
   const perDay = room.price * Number(f.rooms);
   const total = perDay * Math.max(nights, 0);
+  const isVilla = Number(room.id) === 1;
+  const maxRooms = isVilla ? 1 : Number(room.id) === 2 ? 3 : 2;
+  const maxGuests = isVilla ? 18 : 2 * Number(f.rooms);
+  const poolAccess = Number(room.id) === 2;
 
   const field = (key, label, props) => (
     <label>
@@ -25,13 +29,21 @@ export default function Booking({ room }) {
   async function submit(e) {
     e.preventDefault();
     if (nights < 1) return setMessage('Check-out must be after check-in.');
+    const roomCount = Number(f.rooms);
+    const guestCount = Number(f.adults) + Number(f.children);
+    if (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > maxRooms) {
+      return setMessage(isVilla ? 'Whole villa booking requires one villa.' : `Choose up to ${maxRooms} rooms.`);
+    }
+    if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > maxGuests) {
+      return setMessage(isVilla ? 'Whole villa allows up to 18 guests.' : `This booking allows up to ${maxGuests} guests.`);
+    }
     setBusy(true);
     setMessage('');
     try {
-      const { bookingArray } = await checkAvailability({
-        CUS_ROOMTYPE: room.id, CUS_FROMDATE: f.from, CUS_TODATE: f.to,
+      const { available } = await checkAvailability({
+        CUS_ROOMTYPE: room.id, CUS_FROMDATE: f.from, CUS_TODATE: f.to, CUS_NOOFROOMS: roomCount,
       });
-      if (bookingArray.length) return setMessage('Already booked for these dates. Try other dates.');
+      if (!available) return setMessage('Not enough rooms available for these dates. Try other dates.');
       await createOrder({
         CUS_NAME: f.name, CUS_EMAIL: f.email, CUS_MOB: f.mobile, CUS_ROOMTYPE: room.id,
         CUS_FROMDATE: dmy(f.from), CUS_TODATE: dmy(f.to), CUS_NOOFROOMS: Number(f.rooms),
@@ -62,9 +74,13 @@ export default function Booking({ room }) {
       {field('mobile', 'Mobile', { type: 'tel', pattern: '[0-9]{10}', title: '10 digit number' })}
       {field('from', 'Check-in', { type: 'date', min: today })}
       {field('to', 'Check-out', { type: 'date', min: f.from || today })}
-      {field('rooms', 'Rooms', { type: 'number', min: 1 })}
-      {field('adults', 'Adults', { type: 'number', min: 1 })}
-      {field('children', 'Children', { type: 'number', min: 0 })}
+      {field('rooms', 'Rooms', { type: 'number', min: 1, max: maxRooms, disabled: isVilla })}
+      {field('adults', 'Adults', { type: 'number', min: 1, max: maxGuests })}
+      {field('children', 'Children', { type: 'number', min: 0, max: maxGuests })}
+      <div className="booking-limits">
+        <p><strong>{isVilla ? 'Whole villa limit' : 'Room guest limit'}</strong>: {isVilla ? 'Maximum 18 guests (adults + children).' : `Maximum 2 guests per room (${maxGuests} guests for ${f.rooms} room(s)).`}</p>
+        <p><strong>Swimming pool</strong>: closed from 9 PM to 9 AM.{poolAccess ? ' Deluxe rooms include pool access.' : !isVilla ? ' Classic rooms do not include pool access.' : ''}</p>
+      </div>
       <p>{nights > 0 ? `${nights} night(s), total ₹${total.toLocaleString('en-IN')}. Pay at the hotel.` : 'Choose dates to see the total.'}</p>
       <button disabled={busy || done}>{busy ? 'Booking…' : done ? 'Booked' : 'Book now'}</button>
       <p role="status">{message}</p>

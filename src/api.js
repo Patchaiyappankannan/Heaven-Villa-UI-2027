@@ -19,7 +19,7 @@ export async function getRooms() {
   return rows.map((r) => ({
     id: pick(r, ['ROOM_TYPE', 'ROOMTYPE', 'ROOM_ID', 'id', 'ID']),
     name: pick(r, ['ROOM_NAME', 'ROOMNAME', 'name', 'NAME']) ?? 'Room',
-    price: Number(pick(r, ['ROOM_PRICE', 'PRICE', 'AMOUNT', 'price']) ?? 0),
+    price: Number(pick(r, ['ROOM_PRICE', 'PRICE', 'AMOUNT', 'price', 'COST']) ?? 0),
     about: pick(r, ['ROOM_DESC', 'DESCRIPTION', 'description']) ?? '',
     image: pick(r, ['ROOM_IMAGE', 'IMAGE', 'image']),
   }));

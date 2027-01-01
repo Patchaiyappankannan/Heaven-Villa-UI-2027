@@ -36,7 +36,7 @@ export default function Admin() {
 
   if (!data) return (
     <form className="panel login" onSubmit={(e) => { e.preventDefault(); run(async () => {}); }}>
-      <img src="/logo.png" alt="Heaven Villa" />
+      <img src="/logo.jpeg" alt="Lé Heaven Inn" />
       <h2>Admin login</h2>
       <label>Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
       <button>Log in</button>
@@ -72,7 +72,7 @@ export default function Admin() {
   return (
     <div className="shell">
       <aside className="side">
-        <img src="/logo.png" alt="Heaven Villa" />
+        <img src="/logo.jpeg" alt="Lé Heaven Inn" />
         {tabs.map((t) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => { setTab(t); setMessage(''); }}>{t}</button>)}
         <a href="/#home">View website</a>
         <button onClick={() => { setData(null); setPassword(''); }}>Log out</button>

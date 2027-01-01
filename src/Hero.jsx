@@ -18,14 +18,14 @@ export default function Hero() {
           key={name}
           className={'hero-slide' + (index === i ? ' active' : '')}
           src={`/photos/${name}.jpg`}
-          alt={index === i ? 'Heaven Villa' : ''}
+          alt={index === i ? 'Lé Heaven Inn' : ''}
           aria-hidden={index !== i}
         />
       ))}
       <div className="hero-shade" />
       <div className="hero-content">
         <p className="eyebrow">Private villa stay • Pondicherry</p>
-        <h1>A quiet escape at Heaven Villa</h1>
+        <h1>A quiet escape at Lé Heaven Inn</h1>
         <p>Slow mornings, calm evenings and a private home for your family near Serenity Beach.</p>
         <a className="cta" href="#rooms">Book your stay</a>
       </div>

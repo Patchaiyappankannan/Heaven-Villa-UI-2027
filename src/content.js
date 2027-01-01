@@ -1,14 +1,11 @@
 // SAMPLE details: unga villa-la irukuradha mattum veinga
 export const facilities = [
-  ['Free Wi-Fi', 'Internet in all rooms.'],
-  ['Parking', 'Space for your vehicle.'],
-  ['Hot water', 'Available in every bathroom.'],
-  ['Air conditioning', 'Cool, comfortable rooms.'],
-  ['Kitchen', 'Cook your own meals.'],
-  ['Garden', 'Open space to relax with family.'],
+  ['Swimming pool', 'Pool access for Deluxe rooms. Closed from 9 PM to 9 AM.'],
+  ['Extra beds', 'Extra beds are provided for a comfortable stay.'],
+  ['Dental kit', 'Dental kits are provided for guests.'],
 ];
 export const contact = {
-  address: '11, 3rd Cross Extension, MGR Nagar, Chinnamudaliyar Chavady, Kottakuppam, Tamil Nadu 605104 (ECR side, ~1–1.8 km from Serenity Beach)',
+  address: 'Universal Farm House, 7th Cross, Edayanchavadi Road, Auroville, Pondicherry 605101',
   phone: '+91 96002 01004, +91 63808 37998',
   email: 'leheaveninn@gmail.com',
 };

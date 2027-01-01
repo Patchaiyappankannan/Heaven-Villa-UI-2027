@@ -14,7 +14,7 @@ export default function Rooms({ contact }) {
   const [rooms, setRooms] = useState([]);
   const [status, setStatus] = useState('Loading rooms…');
   const [selected, setSelected] = useState(null);
-  const mapAddress = '11, 3rd Cross Extension, MGR Nagar, Chinnamudaliyar Chavady, Kottakuppam, Tamil Nadu 605104';
+  const mapEmbedUrl = 'https://www.google.com/maps?q=11.988733,79.7948084&z=17&hl=en&output=embed';
 
   useEffect(() => {
     getRooms()
@@ -31,12 +31,12 @@ export default function Rooms({ contact }) {
             <article key={room.id} className={selected?.id === room.id ? 'room-card active' : 'room-card'}>
               <div className="room-photo">
                 <img src={roomImage(room.name)} alt={room.name} />
-                <span>{selected?.id === room.id ? 'Selected' : 'Heaven Villa'}</span>
+                <span>{selected?.id === room.id ? 'Selected' : 'Lé Heaven Inn'}</span>
               </div>
               <div className="room-info">
                 <p className="room-kicker">Private accommodation</p>
                 <h2>{room.name}</h2>
-                <p>{room.about || 'A comfortable private stay at Heaven Villa for your family or group.'}</p>
+                <p>{room.about || 'A comfortable private stay at Lé Heaven Inn for your family or group.'}</p>
                 <div className="room-benefits"><span>Pay at hotel</span><span>Private stay</span><span>Easy booking</span></div>
                 <div className="room-bottom">
                   <div><small>From</small><strong>₹{room.price.toLocaleString('en-IN')} <em>/ night</em></strong></div>
@@ -60,15 +60,29 @@ export default function Rooms({ contact }) {
           )}
         </aside>
       </main>
+      <section className="property-details" aria-labelledby="property-details-title">
+        <div>
+          <p className="map-kicker">Property details</p>
+          <h2 id="property-details-title">A 4BHK villa for the whole family</h2>
+          <p>Book the whole villa or choose individual rooms. The villa has 3 Deluxe rooms and 2 Classic rooms.</p>
+        </div>
+        <div className="property-detail-grid">
+          <article><h3>Deluxe</h3><p>Rs. 3500 per room per night for a couple, with swimming pool access.</p></article>
+          <article><h3>Classic</h3><p>Rs. 2500 per room per night for a couple.</p></article>
+          <article><h3>Whole villa</h3><p>Maximum 18 guests. Book the complete 4BHK villa.</p></article>
+          <article><h3>Included comforts</h3><p>Extra beds and dental kits are provided.</p></article>
+          <article><h3>Pool timing</h3><p>Swimming pool is closed from 9 PM to 9 AM.</p></article>
+        </div>
+      </section>
       <section className="map-section" aria-labelledby="map-title">
         <div className="map-heading">
           <p className="map-kicker">Location</p>
-          <h2 id="map-title">Find Heaven Villa</h2>
+          <h2 id="map-title">Find Lé Heaven Inn</h2>
           <p>Peaceful stay near Serenity Beach, Kottakuppam.</p>
         </div>
         <div className="map-layout">
           <div className="map-info">
-            <p className="map-info-label">Heaven Villa • Pondicherry</p>
+            <p className="map-info-label">Lé Heaven Inn • Pondicherry</p>
             <h3>A peaceful location on the ECR side</h3>
             <p>Conveniently located in Kottakuppam, close to the coast and Serenity Beach.</p>
             <div className="location-tags">
@@ -80,15 +94,15 @@ export default function Rooms({ contact }) {
                 <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>
               </span>
               <div>
-                <strong>Heaven Villa address</strong>
+                <strong>Lé Heaven Inn address</strong>
                 <p>{contact.address}</p>
               </div>
             </div>
           </div>
           <div className="map-frame">
             <iframe
-              title="Heaven Villa location on Google Maps"
-              src={'https://www.google.com/maps?q=' + encodeURIComponent(mapAddress) + '&output=embed'}
+              title="Lé Heaven Inn location on Google Maps"
+              src={mapEmbedUrl}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               allowFullScreen
