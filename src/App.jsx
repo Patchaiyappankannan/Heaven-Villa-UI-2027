@@ -42,10 +42,15 @@ export default function App() {
   const [active, setActive] = useState('home');
   useEffect(() => {
     if (isAdmin) return;
-    fetch(import.meta.env.VITE_API_URL + '/content')
+    const loadContent = () => fetch(import.meta.env.VITE_API_URL + '/content')
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => c && setContent(c))
       .catch(() => {});
+    const syncContent = (e) => {
+      if (e.key === 'websiteContentRevision') loadContent();
+    };
+    loadContent();
+    addEventListener('storage', syncContent);
     const watch = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
       { rootMargin: '-30% 0px -65% 0px' },
@@ -56,9 +61,21 @@ export default function App() {
       { threshold: .18 },
     );
     document.querySelectorAll('.facility-reveal').forEach((el) => reveal.observe(el));
-    return () => { watch.disconnect(); reveal.disconnect(); };
+    return () => {
+      removeEventListener('storage', syncContent);
+      watch.disconnect();
+      reveal.disconnect();
+    };
   }, [isAdmin]);
   const { facilities, contact } = content;
+  const displayImages = content.images || defaults.images;
+  const offer = { ...defaults.offer, ...(content.offer || {}) };
+  const offerFingerprint = JSON.stringify(offer);
+  const todayKolkata = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const offerEnabled = offer.enabled === true || offer.enabled === 'true';
+  const offerActive = offerEnabled && (!offer.startDate || todayKolkata >= offer.startDate) &&
+    (!offer.endDate || todayKolkata <= offer.endDate);
+  const offerDismissed = sessionStorage.getItem('offerDismissed') === offerFingerprint;
   useEffect(() => {
     if (!isAdmin) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [isAdmin]);
@@ -79,6 +96,8 @@ export default function App() {
     address: displayedAddress,
     phone: displayedPhone,
     email: displayedEmail,
+    mapEmbed: contact.mapEmbed || defaults.contact.mapEmbed,
+    mapLink: contact.mapLink || defaults.contact.mapLink,
   };
   const phoneNumbers = displayContact.phone.split(',').map((value) => {
     const number = value.trim();
@@ -107,15 +126,26 @@ export default function App() {
           <li><a className="cta" href="#rooms" onClick={() => setOpen(false)}>Book now</a></li>
         </ul>
       </nav>
-      {offerOpen && (
+      {offerOpen && offerActive && !offerDismissed && (
         <div className="offer-modal" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setOfferOpen(false)}>
-          <div className="offer-dialog" role="dialog" aria-modal="true" aria-label="New Year 2027 offer">
-            <button className="offer-modal-close" type="button" aria-label="Close offer" onClick={() => setOfferOpen(false)}>×</button>
-            <img src="/photos/new-year-offer.jpeg" alt="Lé Heaven Inn New Year 2027 offer" />
+          <div className="offer-dialog" role="dialog" aria-modal="true" aria-label={offer.title || 'Special offer'}>
+            <button className="offer-modal-close" type="button" aria-label="Close offer" onClick={() => {
+              sessionStorage.setItem('offerDismissed', offerFingerprint);
+              setOfferOpen(false);
+            }}>×</button>
+            <img src={offer.image || defaults.offer.image} alt={offer.title || 'Special offer'} />
+            {(offer.title || offer.description || offer.buttonText) && <div className="offer-dialog-copy">
+              {offer.title && <h2>{offer.title}</h2>}
+              {offer.description && <p>{offer.description}</p>}
+              {offer.buttonText && <a className="cta" href="#rooms" onClick={() => {
+                sessionStorage.setItem('offerDismissed', offerFingerprint);
+                setOfferOpen(false);
+              }}>{offer.buttonText}</a>}
+            </div>}
           </div>
         </div>
       )}
-          <Hero />
+          <Hero slides={content.heroImages || defaults.heroImages} />
           <section id="facilities" className="wrap facilities-section">
             <div className="facilities-heading">
               <p>Everything for a comfortable stay</p>
@@ -134,7 +164,7 @@ export default function App() {
           </section>
           <section className="wrap home-section">
             <div className="home-image">
-              <Photo name="villa" alt="Villa exterior" />
+              <Photo name="villa" alt="Villa exterior" src={displayImages.home || defaults.images.home} />
               <span>Private villa • Pondicherry</span>
             </div>
             <div className="home-card">
@@ -151,7 +181,7 @@ export default function App() {
           </section>
           <section id="rooms">
             <div className="wrap"><h2>Rooms and booking</h2></div>
-            <Rooms contact={displayContact} />
+            <Rooms contact={displayContact} roomImages={displayImages.rooms || defaults.images.rooms} />
           </section>
           <section id="gallery" className="wrap gallery-section">
             <div className="gallery-heading">
@@ -159,7 +189,7 @@ export default function App() {
               <h2>Explore our gallery</h2>
               <span>Warm interiors, calm spaces and private moments — see the villa before you arrive.</span>
             </div>
-            <Gallery />
+            <Gallery images={displayImages.gallery || defaults.images.gallery} />
           </section>
           <footer id="contact">
             <div className="footer-grid">
@@ -172,7 +202,7 @@ export default function App() {
                 <p className="footer-kicker">Contact Lé Heaven Inn</p>
                 <h2>Plan your stay</h2>
                 <address>{displayedAddress}</address>
-                <a className="footer-map" href="https://www.google.com/maps?q=11.988733,79.7948084&z=17&hl=en" target="_blank" rel="noreferrer">
+                <a className="footer-map" href={displayContact.mapLink} target="_blank" rel="noreferrer">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>
                   Open in Google Maps
                 </a>

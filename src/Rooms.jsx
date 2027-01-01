@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getRooms } from './api';
 import Booking from './Booking.jsx';
 
-const roomImage = (name) => ({
+const fallbackRoomImage = (name) => ({
   villa: '/photos/villa.jpg',
   'mezzanine room': '/photos/mezzanine-room.png',
   'mezzanine rooms': '/photos/mezzanine-room.png',
@@ -10,11 +10,11 @@ const roomImage = (name) => ({
   rooms: '/photos/room.png',
 }[String(name).trim().toLowerCase()] || '/photos/villa.jpg');
 
-export default function Rooms({ contact }) {
+export default function Rooms({ contact, roomImages }) {
   const [rooms, setRooms] = useState([]);
   const [status, setStatus] = useState('Loading rooms…');
   const [selected, setSelected] = useState(null);
-  const mapEmbedUrl = 'https://www.google.com/maps?q=11.988733,79.7948084&z=17&hl=en&output=embed';
+  const mapEmbedUrl = contact.mapEmbed || 'https://maps.google.com/maps?width=100%25&height=600&hl=en&q=13.0449408,80.1964032&t=&z=17&ie=UTF8&iwloc=B&output=embed';
 
   useEffect(() => {
     getRooms()
@@ -30,7 +30,7 @@ export default function Rooms({ contact }) {
           {rooms.map((room) => (
             <article key={room.id} className={selected?.id === room.id ? 'room-card active' : 'room-card'}>
               <div className="room-photo">
-                <img src={roomImage(room.name)} alt={room.name} />
+                <img src={roomImages?.[room.id] || fallbackRoomImage(room.name)} alt={room.name} />
                 <span>{selected?.id === room.id ? 'Selected' : 'Lé Heaven Inn'}</span>
               </div>
               <div className="room-info">

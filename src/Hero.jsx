@@ -1,25 +1,29 @@
 import { useEffect, useState } from 'react';
 
-const slides = ['hero1', 'hero2', 'hero3'];
+const defaultSlides = ['/photos/hero1.jpg'];
 
-export default function Hero() {
+export default function Hero({ slides = defaultSlides }) {
+  const images = slides.length ? slides : defaultSlides;
   const [i, setI] = useState(0);
-  const move = (step) => setI((current) => (current + step + slides.length) % slides.length);
+  const move = (step) => setI((current) => (current + step + images.length) % images.length);
 
   useEffect(() => {
+    if (images.length < 2) return;
     const timer = setInterval(() => move(1), 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [images.length]);
+  useEffect(() => setI(0), [images.length]);
 
   return (
     <div id="home" className="slider">
-      {slides.map((name, index) => (
+      {images.map((name, index) => (
         <img
           key={name}
           className={'hero-slide' + (index === i ? ' active' : '')}
-          src={`/photos/${name}.jpg`}
+          src={name}
           alt={index === i ? 'Lé Heaven Inn' : ''}
           aria-hidden={index !== i}
+          loading={index === 0 ? 'eager' : 'lazy'}
         />
       ))}
       <div className="hero-shade" />
@@ -29,10 +33,10 @@ export default function Hero() {
         <p>Slow mornings, calm evenings and a private home for your family near Serenity Beach.</p>
         <a className="cta" href="#rooms">Book your stay</a>
       </div>
-      <button className="prev" aria-label="Previous photo" onClick={() => move(-1)}>‹</button>
-      <button className="next" aria-label="Next photo" onClick={() => move(1)}>›</button>
+      {images.length > 1 && <button className="prev" aria-label="Previous photo" onClick={() => move(-1)}>‹</button>}
+      {images.length > 1 && <button className="next" aria-label="Next photo" onClick={() => move(1)}>›</button>}
       <div className="hero-dots" aria-label="Choose hero photo">
-        {slides.map((name, index) => (
+        {images.map((name, index) => (
           <button key={name} aria-label={`Show photo ${index + 1}`} aria-current={index === i} onClick={() => setI(index)} />
         ))}
       </div>

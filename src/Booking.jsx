@@ -4,6 +4,7 @@ import { checkAvailability, createOrder } from './api';
 // DB-la dates dd/mm/yyyy; availability check-ku yyyy-mm-dd
 const dmy = (iso) => iso.split('-').reverse().join('/');
 const today = new Date().toLocaleDateString('en-CA');
+const upiId = import.meta.env.VITE_UPI_ID;
 
 export default function Booking({ room }) {
   const [f, setF] = useState({ name: '', email: '', mobile: '', from: '', to: '', rooms: 1, adults: 2, children: 0 });
@@ -80,6 +81,11 @@ export default function Booking({ room }) {
       <div className="booking-limits">
         <p><strong>{isVilla ? 'Whole villa limit' : 'Room guest limit'}</strong>: {isVilla ? 'Maximum 18 guests (adults + children).' : `Maximum 2 guests per room (${maxGuests} guests for ${f.rooms} room(s)).`}</p>
         <p><strong>Swimming pool</strong>: closed from 9 PM to 9 AM.{poolAccess ? ' Deluxe rooms include pool access.' : !isVilla ? ' Classic rooms do not include pool access.' : ''}</p>
+      </div>
+      <div className="upi-payment">
+        <p><strong>UPI payment details</strong></p>
+        <p>UPI ID: <code>{upiId}</code></p>
+        <img src="/upi-scanner.png" alt="UPI scanner" />
       </div>
       <p>{nights > 0 ? `${nights} night(s), total ₹${total.toLocaleString('en-IN')}. Pay at the hotel.` : 'Choose dates to see the total.'}</p>
       <button disabled={busy || done}>{busy ? 'Booking…' : done ? 'Booked' : 'Book now'}</button>

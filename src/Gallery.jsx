@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const images = [
+const defaultImages = [
   { name: 'gallery1', ext: 'jpg' },
   { name: 'gallery2', ext: 'jpg' },
   { name: 'gallery3', ext: 'jpg' },
@@ -12,10 +12,11 @@ const images = [
   { name: 'gallery9', ext: 'jpg' },
 ];
 
-export default function Gallery() {
+export default function Gallery({ images = defaultImages }) {
+  const galleryImages = images.length ? images : defaultImages;
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
-  const move = (step) => setActive((current) => (current + step + images.length) % images.length);
+  const move = (step) => setActive((current) => (current + step + galleryImages.length) % galleryImages.length);
 
   useEffect(() => {
     if (paused) return;
@@ -32,13 +33,13 @@ export default function Gallery() {
       onBlur={() => setPaused(false)}
     >
       <div className="gallery-3d-track">
-        {images.map((image, index) => {
-          let offset = (index - active + images.length) % images.length;
-          if (offset > images.length / 2) offset -= images.length;
+        {galleryImages.map((image, index) => {
+          let offset = (index - active + galleryImages.length) % galleryImages.length;
+          if (offset > galleryImages.length / 2) offset -= galleryImages.length;
           const abs = Math.abs(offset);
           return (
             <button
-              key={image.name}
+              key={typeof image === 'string' ? image : image.name}
               type="button"
               className={`gallery-3d-card${offset === 0 ? ' active' : ''}${abs > 2 ? ' hidden' : ''}`}
               style={{
@@ -57,7 +58,7 @@ export default function Gallery() {
               aria-label={offset === 0 ? `Gallery image ${index + 1}` : `Show gallery image ${index + 1}`}
               aria-current={offset === 0}
             >
-              <img src={`/photos/${image.name}.${image.ext}`} alt={`Lé Heaven Inn gallery ${index + 1}`} loading="lazy" decoding="async" />
+              <img src={typeof image === 'string' ? image : `/photos/${image.name}.${image.ext}`} alt={`Lé Heaven Inn gallery ${index + 1}`} loading="lazy" decoding="async" />
               <span className="gallery-caption">
                 <small>Lé Heaven Inn</small>
                 <strong>{String(index + 1).padStart(2, '0')}</strong>
@@ -69,8 +70,8 @@ export default function Gallery() {
       <button className="gallery-prev" type="button" aria-label="Previous gallery image" onClick={() => move(-1)}>‹</button>
       <button className="gallery-next" type="button" aria-label="Next gallery image" onClick={() => move(1)}>›</button>
       <div className="gallery-dots">
-        {images.map((image, index) => (
-          <button key={image.name} type="button" aria-label={`Show gallery image ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} />
+        {galleryImages.map((image, index) => (
+          <button key={typeof image === 'string' ? image : image.name} type="button" aria-label={`Show gallery image ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} />
         ))}
       </div>
     </div>

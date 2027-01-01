@@ -1,7 +1,7 @@
-export default function Photo({ name, alt }) {
+export default function Photo({ name, alt, src }) {
   return (
     <figure className="photo">
-      <img src={`/photos/${name}.jpg`} alt={alt} />
+      <img src={src || `/photos/${name}.jpg`} alt={alt} />
     </figure>
   );
 }

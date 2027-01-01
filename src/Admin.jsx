@@ -1,52 +1,209 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Swal from 'sweetalert2';
 import * as defaults from './content';
 
 const API = import.meta.env.VITE_API_URL;
-const tabs = ['Dashboard', 'Bookings', 'Rooms', 'Website content'];
+const TOKEN_KEY = 'adminToken';
+const tabs = ['Dashboard', 'Bookings', 'Rooms', 'Website content', 'Images'];
 const iso = (d) => String(d).split('/').reverse().join('-');
 const money = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
 export default function Admin() {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [token, setToken] = useState('');
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState(tabs[0]);
+  const [tab, setTab] = useState(history.state?.adminTab || tabs[0]);
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [uploadTarget, setUploadTarget] = useState('gallery');
+  const [uploadFile, setUploadFile] = useState(null);
 
   async function call(path, method = 'GET', body) {
     const res = await fetch(API + path, {
       method,
-      headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
       body: body && JSON.stringify(body),
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error);
+    if (!res.ok) {
+      const err = new Error(json.error);
+      err.status = res.status;
+      throw err;
+    }
     return json;
+  }
+  async function uploadImage() {
+    if (!uploadFile) throw new Error('Choose an image');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(uploadFile.type)) throw new Error('Only JPG, PNG or WebP images are allowed');
+    if (uploadFile.size > 5 * 1024 * 1024) throw new Error('Image must be 5 MB or smaller');
+    const form = new FormData();
+    form.append('file', uploadFile);
+    const res = await fetch(API + '/admin/upload', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token },
+      body: form,
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      const err = new Error(json.error);
+      err.status = res.status;
+      throw err;
+    }
+    const url = json.url.startsWith('http') ? json.url : API + json.url;
+    if (uploadTarget === 'offerImage') {
+      const facilities = data.facilities.split('\n').filter((l) => l.trim())
+        .map((l) => { const [name, ...rest] = l.split('|'); return [name.trim(), rest.join('|').trim()]; });
+      await call('/admin/content', 'PUT', {
+        facilities,
+        contact: data.contact,
+        images: data.images,
+        heroImages: data.heroImages,
+        offer: { ...data.offer, image: url },
+      });
+      localStorage.setItem('websiteContentRevision', String(Date.now()));
+    }
+    setData((current) => {
+      const images = { ...(current.images || defaults.images) };
+      if (uploadTarget === 'gallery') images.gallery = [...(images.gallery || []), url];
+      else if (uploadTarget === 'hero') {
+        return { ...current, images, heroImages: [...(current.heroImages || defaults.heroImages), url] };
+      }
+      else if (uploadTarget === 'offerImage') {
+        return { ...current, images, offer: { ...current.offer, image: url } };
+      }
+      else if (uploadTarget.startsWith('room')) {
+        images.rooms = { ...(images.rooms || defaults.images.rooms), [uploadTarget.slice(4)]: url };
+      } else images[uploadTarget] = url;
+      return { ...current, images };
+    });
+    setUploadFile(null);
+    setMessage(uploadTarget === 'offerImage'
+      ? 'Special offer image uploaded and published.'
+      : 'Image uploaded. Save website to publish.');
   }
   async function load() {
     const [orders, rooms, content] = await Promise.all([call('/admin/orders'), call('/admin/rooms'), call('/content')]);
     const c = content || defaults;
-    setData({ orders, ...rooms, contact: c.contact, facilities: c.facilities.map((f) => f.join(' | ')).join('\n') });
+    const contact = { ...defaults.contact, ...(c.contact || {}) };
+    setData({
+      orders, ...rooms, contact,
+      facilities: c.facilities.map((f) => f.join(' | ')).join('\n'),
+      images: c.images || defaults.images,
+      heroImages: c.heroImages || c.images?.hero || defaults.heroImages,
+      offer: { ...defaults.offer, ...(c.offer || {}) },
+    });
+  }
+  async function deleteHeroImage(src, index) {
+    const match = src.match(/\/uploads\/([^/?]+)/);
+    if (match) {
+      const res = await fetch(API + '/admin/upload/' + encodeURIComponent(match[1]), {
+        method: 'DELETE',
+        headers: { 'Authorization': 'Bearer ' + token },
+      });
+      if (!res.ok) {
+        const json = await res.json();
+        const err = new Error(json.error);
+        err.status = res.status;
+        throw err;
+      }
+    }
+    setData((current) => ({
+      ...current,
+      heroImages: current.heroImages.filter((_, i) => i !== index),
+    }));
   }
   const run = async (action, done = '') => {
-    try { await action(); await load(); setMessage(done); setConfirm(''); }
-    catch (e) { setMessage(e.message); }
+    try {
+      await action();
+      await load();
+      setConfirm('');
+      if (done) await Swal.fire({ icon: 'success', title: done, timer: 1800, showConfirmButton: false });
+    }
+    catch (e) {
+      if (e.status === 401) {
+        await Swal.fire({ icon: 'error', title: 'Session expired', text: 'Please log in again.' });
+        logout();
+      } else {
+        await Swal.fire({ icon: 'error', title: 'Error', text: e.message });
+      }
+    }
   };
+  const logout = () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    setToken('');
+    setData(null);
+    setUsername('');
+    setPassword('');
+  };
+  async function login(e) {
+    e.preventDefault();
+    try {
+      const res = await fetch(API + '/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error);
+      sessionStorage.setItem(TOKEN_KEY, json.token);
+      setToken(json.token);
+      setUsername('');
+      setPassword('');
+      setMessage('');
+      await Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Logged in', timer: 1500, showConfirmButton: false });
+    } catch (err) {
+      await Swal.fire({ icon: 'error', title: 'Login failed', text: err.message });
+    }
+  }
+  useEffect(() => {
+    setToken(sessionStorage.getItem(TOKEN_KEY) || '');
+    setSessionChecked(true);
+  }, []);
+  useEffect(() => {
+    if (!token) return;
+    load().catch(async (e) => {
+      if (e.status === 401) {
+        await Swal.fire({ icon: 'error', title: 'Session expired', text: 'Please log in again.' });
+        logout();
+      } else await Swal.fire({ icon: 'error', title: 'Error', text: e.message });
+    });
+  }, [token]);
 
-  if (!data) return (
-    <form className="panel login" onSubmit={(e) => { e.preventDefault(); run(async () => {}); }}>
+  if (!sessionChecked) return <div className="panel login">Loading...</div>;
+  if (!token) return (
+    <form className="panel login" onSubmit={login}>
       <img src="/logo.jpeg" alt="Lé Heaven Inn" />
       <h2>Admin login</h2>
-      <label>Password<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      <label>Username<input required value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+      <label>Password
+        <div className="password-field">
+          <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+              {!showPassword && <path d="M3 3l18 18" />}
+            </svg>
+          </button>
+        </div>
+      </label>
       <button>Log in</button>
       <p role="alert">{message}</p>
     </form>
   );
+  if (!data) return <div className="panel login">Loading admin...</div>;
 
-  const remove = (path) => confirm === path
-    ? <><button type="button" onClick={() => run(() => call(path, 'DELETE'), 'Deleted')}>Yes, delete</button> <button type="button" onClick={() => setConfirm('')}>Keep</button></>
-    : <button type="button" onClick={() => setConfirm(path)}>Delete</button>;
+  const remove = (path) => <button type="button" onClick={async () => {
+    const result = await Swal.fire({
+      icon: 'warning', title: 'Delete this item?', text: 'This action cannot be undone.',
+      showCancelButton: true, confirmButtonText: 'Yes, delete', cancelButtonText: 'Keep',
+    });
+    if (result.isConfirmed) run(() => call(path, 'DELETE'), 'Deleted');
+  }}>Delete</button>;
 
   const today = new Date().toLocaleDateString('en-CA');
   const upcoming = data.orders.filter((o) => iso(o.CUS_FROMDATE) >= today);
@@ -66,16 +223,31 @@ export default function Admin() {
     e.preventDefault();
     const facilities = data.facilities.split('\n').filter((l) => l.trim())
       .map((l) => { const [name, ...rest] = l.split('|'); return [name.trim(), rest.join('|').trim()]; });
-    run(() => call('/admin/content', 'PUT', { facilities, contact: data.contact }), 'Website updated');
+    run(async () => {
+      await call('/admin/content', 'PUT', {
+        facilities, contact: data.contact, images: data.images, heroImages: data.heroImages, offer: data.offer,
+      });
+      localStorage.setItem('websiteContentRevision', String(Date.now()));
+    }, 'Website updated');
   };
 
   return (
     <div className="shell">
       <aside className="side">
         <img src="/logo.jpeg" alt="Lé Heaven Inn" />
-        {tabs.map((t) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => { setTab(t); setMessage(''); }}>{t}</button>)}
+        {tabs.map((t) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => {
+          setTab(t);
+          history.replaceState({ ...history.state, adminTab: t }, '', location.href);
+          setMessage('');
+        }}>{t}</button>)}
         <a href="/#home">View website</a>
-        <button onClick={() => { setData(null); setPassword(''); }}>Log out</button>
+        <button onClick={async () => {
+          const result = await Swal.fire({
+            icon: 'question', title: 'Log out?', showCancelButton: true,
+            confirmButtonText: 'Log out', cancelButtonText: 'Stay',
+          });
+          if (result.isConfirmed) logout();
+        }}>Log out</button>
       </aside>
       <main className="admin">
         <h2>{tab}</h2>
@@ -116,11 +288,82 @@ export default function Admin() {
             <label>Facilities (one per line: name | description)
               <textarea rows="8" value={data.facilities} onChange={(e) => setData({ ...data, facilities: e.target.value })} />
             </label>
-            {Object.keys(defaults.contact).map((k) => (
+            {Object.keys(defaults.contact).filter((k) => k !== 'mapEmbed' && k !== 'mapLink').map((k) => (
               <label key={k}>{k}<input value={data.contact[k] || ''} onChange={(e) => setData({ ...data, contact: { ...data.contact, [k]: e.target.value } })} /></label>
             ))}
+            <label>Map embed URL<textarea rows="3" value={data.contact.mapEmbed || ''} onChange={(e) => setData({ ...data, contact: { ...data.contact, mapEmbed: e.target.value } })} /></label>
+            <label>Map link<input value={data.contact.mapLink || ''} onChange={(e) => setData({ ...data, contact: { ...data.contact, mapLink: e.target.value } })} /></label>
             <button>Save website</button>
           </form>
+        )}
+        {tab === 'Images' && (
+          <div className="panel grid image-upload-card">
+            <div className="image-upload-heading">
+              <p>Image management</p>
+              <h3>Upload a new image</h3>
+              <span>Choose where the image belongs, then select a JPG, PNG or WebP file up to 5 MB.</span>
+            </div>
+            <label>Upload target
+              <select value={uploadTarget} onChange={(e) => setUploadTarget(e.target.value)}>
+                <option value="gallery">Gallery (add image)</option>
+                <option value="hero">Hero image (add)</option>
+                <option value="room1">Whole Villa room image</option>
+                <option value="room2">Deluxe room image</option>
+                <option value="room3">Classic room image</option>
+                <option value="home">Make yourself at home image</option>
+                <option value="offerImage">Special offer image</option>
+              </select>
+            </label>
+            <label className="file-drop">Image file
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setUploadFile(e.target.files?.[0] || null)} />
+              <span>{uploadFile ? uploadFile.name : 'Choose JPG, PNG or WebP'}</span>
+            </label>
+            <button type="button" onClick={() => uploadImage().then(async () => {
+              await Swal.fire({ icon: 'success', title: 'Image uploaded', timer: 1800, showConfirmButton: false });
+            }).catch(async (e) => {
+              if (e.status === 401) {
+                await Swal.fire({ icon: 'error', title: 'Session expired', text: 'Please log in again.' });
+                logout();
+              } else await Swal.fire({ icon: 'error', title: 'Upload failed', text: e.message });
+            })}>Upload image</button>
+            {uploadTarget === 'offerImage' && <h3>Special offer</h3>}
+            {uploadTarget === 'offerImage' && <>
+            <label className="offer-toggle">
+              <input type="checkbox" checked={data.offer.enabled} onChange={(e) => setData({ ...data, offer: { ...data.offer, enabled: e.target.checked } })} />
+              <span className="offer-toggle-track" aria-hidden="true"><span /></span>
+              <span>Enabled</span>
+            </label>
+            <label>Title<input value={data.offer.title || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, title: e.target.value } })} /></label>
+            <label>Description<textarea value={data.offer.description || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, description: e.target.value } })} /></label>
+            <label>Start date<input type="date" value={data.offer.startDate || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, startDate: e.target.value } })} /></label>
+            <label>End date<input type="date" value={data.offer.endDate || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, endDate: e.target.value } })} /></label>
+            <label>Button text<input value={data.offer.buttonText || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, buttonText: e.target.value } })} /></label>
+            </>}
+            <div className="hero-manager">
+              {(data.heroImages || []).map((src, index) => (
+                <div key={src + index} className="hero-manager-item">
+                  <img src={src} alt={`Hero ${index + 1}`} />
+                  <button type="button" onClick={() => deleteHeroImage(src, index).catch(async (e) => {
+                    if (e.status === 401) {
+                      await Swal.fire({ icon: 'error', title: 'Session expired', text: 'Please log in again.' });
+                      logout();
+                    } else await Swal.fire({ icon: 'error', title: 'Delete failed', text: e.message });
+                  })}>Delete</button>
+                  <button type="button" disabled={index === 0} onClick={() => {
+                    const next = [...data.heroImages];
+                    [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                    setData({ ...data, heroImages: next });
+                  }}>Up</button>
+                  <button type="button" disabled={index === data.heroImages.length - 1} onClick={() => {
+                    const next = [...data.heroImages];
+                    [next[index], next[index + 1]] = [next[index + 1], next[index]];
+                    setData({ ...data, heroImages: next });
+                  }}>Down</button>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={saveContent}>Save website</button>
+          </div>
         )}
       </main>
     </div>
