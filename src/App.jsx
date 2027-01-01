@@ -6,6 +6,7 @@ import Admin from './Admin.jsx';
 import Gallery from './Gallery.jsx';
 import * as defaults from './content';
 import { useOffer } from './OfferContext.jsx';
+import { apiUrl } from './apiUrl';
 
 const menu = [['home', 'Home'], ['facilities', 'Facilities'], ['rooms', 'Rooms'], ['gallery', 'Gallery'], ['contact', 'Contact']];
 
@@ -43,7 +44,7 @@ export default function App() {
   const [active, setActive] = useState('home');
   useEffect(() => {
     if (isAdmin) return;
-    const loadContent = () => fetch(import.meta.env.VITE_API_URL + '/content')
+    const loadContent = () => fetch(apiUrl('/content'))
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => c && setContent(c))
       .catch(() => {});

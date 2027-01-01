@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { apiUrl } from './apiUrl';
 
 const OfferContext = createContext(null);
 
@@ -10,7 +11,7 @@ export function OfferProvider({ children }) {
   const loadOffer = useCallback(() => {
     setLoading(true);
     setOffer(null);
-    fetch(import.meta.env.VITE_API_URL + '/content')
+    fetch(apiUrl('/content'))
       .then((response) => (response.ok ? response.json() : null))
       .then((content) => setOffer(content?.offer || null))
       .catch(() => setOffer(null))

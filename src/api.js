@@ -1,7 +1,7 @@
-const BASE = import.meta.env.VITE_API_URL;
+import { apiUrl } from './apiUrl';
 
 async function request(path, body) {
-  const res = await fetch(BASE + path, body && {
+  const res = await fetch(apiUrl(path), body && {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -27,7 +27,7 @@ export async function getRooms() {
 export const checkAvailability = (body) => request('/check-availability', body);
 export async function getAvailability(roomType, checkIn, checkOut) {
   const params = new URLSearchParams({ roomType: String(roomType), checkIn, checkOut });
-  const res = await fetch(BASE + '/availability?' + params.toString());
+  const res = await fetch(apiUrl('/availability?' + params.toString()));
   const text = await res.text();
   if (!res.ok) throw new Error(text);
   return JSON.parse(text);

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import * as defaults from './content';
+import { apiUrl } from './apiUrl';
 
-const API = import.meta.env.VITE_API_URL;
 const TOKEN_KEY = 'adminToken';
 const tabs = ['Dashboard', 'Bookings', 'Rooms', 'Website content', 'Images'];
 const iso = (d) => String(d).split('/').reverse().join('-');
@@ -32,7 +32,7 @@ export default function Admin() {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
   async function call(path, method = 'GET', body) {
-    const res = await fetch(API + path, {
+    const res = await fetch(apiUrl(path), {
       method,
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
       body: body && JSON.stringify(body),
@@ -51,7 +51,7 @@ export default function Admin() {
     if (uploadFile.size > 5 * 1024 * 1024) throw new Error('Image must be 5 MB or smaller');
     const form = new FormData();
     form.append('file', uploadFile);
-    const res = await fetch(API + '/admin/upload', {
+    const res = await fetch(apiUrl('/admin/upload'), {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + token },
       body: form,
@@ -62,7 +62,7 @@ export default function Admin() {
       err.status = res.status;
       throw err;
     }
-    const url = json.url.startsWith('http') ? json.url : API + json.url;
+    const url = json.url.startsWith('http') ? json.url : apiUrl(json.url);
     if (uploadTarget === 'offerImage') {
       const facilities = data.facilities.split('\n').filter((l) => l.trim())
         .map((l) => { const [name, ...rest] = l.split('|'); return [name.trim(), rest.join('|').trim()]; });
@@ -109,7 +109,7 @@ export default function Admin() {
   async function deleteHeroImage(src, index) {
     const match = src.match(/\/uploads\/([^/?]+)/);
     if (match) {
-      const res = await fetch(API + '/admin/upload/' + encodeURIComponent(match[1]), {
+      const res = await fetch(apiUrl('/admin/upload/' + encodeURIComponent(match[1])), {
         method: 'DELETE',
         headers: { 'Authorization': 'Bearer ' + token },
       });
@@ -151,7 +151,7 @@ export default function Admin() {
   async function login(e) {
     e.preventDefault();
     try {
-      const res = await fetch(API + '/admin/login', {
+      const res = await fetch(apiUrl('/admin/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
@@ -188,9 +188,9 @@ export default function Admin() {
     }
     let cancelled = false;
     setAvailabilityLoading(true);
-    Promise.all([1, 2, 3].map((roomType) => fetch(API + '/availability?' + new URLSearchParams({
+    Promise.all([1, 2, 3].map((roomType) => fetch(apiUrl('/availability?' + new URLSearchParams({
       roomType: String(roomType), checkIn: availabilityFrom, checkOut: availabilityTo,
-    })).then((res) => res.ok ? res.json() : Promise.reject(new Error('Availability failed')))))
+    }))).then((res) => res.ok ? res.json() : Promise.reject(new Error('Availability failed')))))
       .then((rows) => { if (!cancelled) setAvailabilityRows(rows); })
       .catch(() => { if (!cancelled) setAvailabilityRows([]); })
       .finally(() => { if (!cancelled) setAvailabilityLoading(false); });
