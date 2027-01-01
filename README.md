@@ -215,27 +215,35 @@ The room image is selected from dynamic `content.images.rooms` by room ID, then 
 
 ### Booking flow
 
-Selecting a room opens the booking form.
+Adding a room with the `+` control adds it to the booking mix. Each room card has its own `− / quantity / +` controls.
 
 The form:
 
+- Supports multiple room types in one booking.
+- Keeps a separate quantity for each selected room type.
+- Calculates total room quantity as the sum of all selected quantities.
+- Calculates total capacity as the sum of `(quantity × max adults per room)`.
+- Uses 4 adults per room for Deluxe and any other room type.
+- Uses 3 adults per room for Classic.
+- Sets the first selected room quantity to `ceil(adults / max adults per room)`, minimum 1.
+- When Adults increases beyond total capacity, increases the most recently selected room type.
+- Never automatically reduces quantities when Adults decreases.
+- Blocks submission when manually reduced quantities cannot fit all adults/children.
 - Requires name, email, mobile, check-in, and check-out.
 - Requires a 10-digit mobile number.
 - Prevents check-in before today.
 - Requires checkout after check-in.
-- Calculates nights and total.
-- Checks availability after dates are selected.
-- Limits room count based on availability.
-- Applies whole-villa or individual-room guest limits.
-- Checks availability again at submission.
+- Calculates nights and total price from every selected room quantity.
+- Checks availability for every selected room type after dates are selected.
+- Checks availability again for every selected room type at submission.
 - Creates the booking through `POST /orders`.
 - Displays a success or failure message.
 
 Room behavior:
 
-- Room type 1: whole villa, room count uses the database `ROOM_COUNT` value, maximum 18 guests per villa.
-- Room type 2: Deluxe, room count uses the database `ROOM_COUNT` value, maximum 2 guests per room.
-- Room type 3: Classic, room count uses the database `ROOM_COUNT` value, maximum 2 guests per room.
+- Room type 2: Deluxe, maximum 4 adults per room.
+- Room type 3: Classic, maximum 3 adults per room.
+- Any other room type, including the currently configured room type 1: maximum 4 adults per room.
 
 The UI uses the live availability count as the customer room-count maximum. The API uses the database `ROOM_COUNT` as the final room-count limit, with 1 Whole Villa / 3 Deluxe / 2 Classic as fallback values when `ROOM_COUNT` is missing.
 
@@ -258,25 +266,51 @@ The UI also uses `POST /check-availability` before creating a booking.
 
 ### Booking API payload
 
-`POST /orders` receives a JSON body containing:
+`POST /orders` receives a JSON body containing common booking fields and an `items` array:
 
 ```text
 CUS_NAME
 CUS_EMAIL
 CUS_MOB
-CUS_ROOMTYPE
 CUS_FROMDATE        # dd/mm/yyyy in the current UI payload
 CUS_TODATE          # dd/mm/yyyy in the current UI payload
-CUS_NOOFROOMS
 CUS_NOOFADULT
 CUS_NOOFCHILDREN
-CUS_AMTPERROOM
-CUS_AMTPERDAY
 CUS_TOTALAMT
 CREATED_DATE
 CUS_PAYMENTID
 CUS_NOOFDAYS
+items[
+  {
+    CUS_ROOMTYPE,
+    CUS_NOOFROOMS
+  }
+]
 ```
+
+Example mixed booking:
+
+```json
+{
+  "CUS_NAME": "Guest",
+  "CUS_EMAIL": "guest@example.com",
+  "CUS_MOB": "9876543210",
+  "CUS_FROMDATE": "02/01/2027",
+  "CUS_TODATE": "04/01/2027",
+  "CUS_NOOFADULT": 6,
+  "CUS_NOOFCHILDREN": 0,
+  "CUS_TOTALAMT": 14000,
+  "CREATED_DATE": "01/01/2027",
+  "CUS_PAYMENTID": "PAY_AT_HOTEL",
+  "CUS_NOOFDAYS": 2,
+  "items": [
+    { "CUS_ROOMTYPE": 2, "CUS_NOOFROOMS": 1 },
+    { "CUS_ROOMTYPE": 3, "CUS_NOOFROOMS": 1 }
+  ]
+}
+```
+
+The API accepts this mixed `items` payload and creates one database order row per room type/quantity item. The existing single-room payload with `CUS_ROOMTYPE` and `CUS_NOOFROOMS` remains supported for backward compatibility.
 
 The UI sends `CUS_PAYMENTID` as `PAY_AT_HOTEL`.
 
