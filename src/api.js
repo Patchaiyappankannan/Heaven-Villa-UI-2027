@@ -22,6 +22,7 @@ export async function getRooms() {
     price: Number(pick(r, ['ROOM_PRICE', 'PRICE', 'AMOUNT', 'price', 'COST']) ?? 0),
     about: pick(r, ['ROOM_DESC', 'DESCRIPTION', 'description']) ?? '',
     image: pick(r, ['ROOM_IMAGE', 'IMAGE', 'image']),
+    capacity: Number(pick(r, ['ROOM_COUNT', 'ROOMCOUNT', 'room_count']) ?? 0),
   }));
 }
 export const checkAvailability = (body) => request('/check-availability', body);

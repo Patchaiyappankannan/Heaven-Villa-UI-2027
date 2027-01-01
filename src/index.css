@@ -24,6 +24,10 @@ main { display:grid; grid-template-columns:1fr 22rem; gap:2rem; max-width:72rem;
 .room-bottom strong { color:var(--leaf); font-size:1.25rem; }
 .room-bottom em { color:#7A6A60; font-size:.72rem; font-style:normal; font-weight:500; }
 .room-bottom button { white-space:nowrap; }
+.room-quantity { display:flex; align-items:center; gap:.35rem; flex-wrap:wrap; justify-content:flex-end; }
+.room-quantity-label { width:100%; color:#7A6A60; font-size:.72rem; text-align:right; }
+.room-quantity-value { display:grid; place-items:center; min-width:2rem; font-weight:700; }
+.room-quantity button { min-width:2.25rem; padding:.55rem .65rem; }
 .booking-panel { position:sticky; top:5.5rem; padding:1.35rem; background:#fff; border:1px solid #E8DCCF; border-radius:14px; box-shadow:0 .65rem 1.8rem rgba(77,64,53,.09); }
 .booking-empty > span { display:grid; place-items:center; width:3rem; height:3rem; margin-bottom:1rem; color:var(--night); background:var(--sun); border-radius:50%; font-size:1.35rem; font-weight:700; }
 .booking-empty h2 { color:var(--leaf); }

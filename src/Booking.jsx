@@ -6,60 +6,62 @@ const dmy = (iso) => iso.split('-').reverse().join('/');
 const today = new Date().toLocaleDateString('en-CA');
 const upiId = import.meta.env.VITE_UPI_ID;
 
-export default function Booking({ room }) {
+export default function Booking({ selectedRooms, lastSelectedId, onQuantityChange }) {
   const [f, setF] = useState({ name: '', email: '', mobile: '', from: '', to: '', rooms: 1, adults: 2, children: 0 });
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [availability, setAvailability] = useState(null);
-  const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState('');
 
   const nights = f.from && f.to ? Math.round((new Date(f.to) - new Date(f.from)) / 86400000) : 0;
-  const perDay = room.price * Number(f.rooms);
-  const total = perDay * Math.max(nights, 0);
-  const isVilla = Number(room.id) === 1;
-  const maxRooms = isVilla ? 1 : Number(room.id) === 2 ? 3 : 2;
-  const maxGuests = isVilla ? 18 : 2 * Number(f.rooms);
-  const poolAccess = Number(room.id) === 2;
+  const totalCapacity = selectedRooms.reduce((sum, room) => {
+    const maxAdults = Number(room.id) === 2 ? 4 : Number(room.id) === 3 ? 3 : 4;
+    return sum + room.quantity * maxAdults;
+  }, 0);
+  const total = selectedRooms.reduce((sum, room) => sum + room.quantity * room.price, 0) * Math.max(nights, 0);
+  const roomCount = selectedRooms.reduce((sum, room) => sum + room.quantity, 0);
   const datesValid = f.from && f.to && nights >= 1;
-  const availableCount = availability?.available;
-  const soldOut = datesValid && availability && availableCount === 0;
-  const hardMaxRooms = isVilla ? 1 : Number(room.id) === 2 ? 3 : 2;
-  const roomsMax = availability ? availability.available : hardMaxRooms;
+  const [availabilityByRoom, setAvailabilityByRoom] = useState({});
+  const availabilityLoading = datesValid && selectedRooms.some((room) => availabilityByRoom[room.id] === undefined);
+  const soldOut = datesValid && selectedRooms.some((room) => availabilityByRoom[room.id]?.available === 0);
 
   useEffect(() => {
     if (!datesValid) {
-      setAvailability(null);
+      setAvailabilityByRoom({});
       setAvailabilityError('');
-      setAvailabilityLoading(false);
       return;
     }
     let cancelled = false;
-    setAvailability(null);
-    setAvailabilityLoading(true);
+    setAvailabilityByRoom({});
     setAvailabilityError('');
-    getAvailability(room.id, f.from, f.to)
-      .then((result) => {
-        if (!cancelled) setAvailability(result);
-      })
-      .catch(() => {
+    Promise.all(selectedRooms.map((room) => getAvailability(room.id, f.from, f.to)
+      .then((result) => [room.id, result])
+      .catch(() => [room.id, null])))
+      .then((rows) => {
         if (!cancelled) {
-          setAvailability(null);
-          setAvailabilityError('Could not check availability.');
+          setAvailabilityByRoom(Object.fromEntries(rows));
+          setAvailabilityError(rows.some(([, result]) => !result) ? 'Could not check availability.' : '');
         }
-      })
-      .finally(() => {
-        if (!cancelled) setAvailabilityLoading(false);
       });
     return () => { cancelled = true; };
-  }, [room.id, f.from, f.to, datesValid]);
+  }, [selectedRooms.map((room) => room.id).join(','), f.from, f.to, datesValid]);
 
   useEffect(() => {
-    if (availability && availableCount > 0 && Number(f.rooms) > availableCount) {
-      setF((current) => ({ ...current, rooms: availableCount }));
-    }
-  }, [availability, availableCount, f.rooms]);
+    setF((current) => current.rooms === roomCount ? current : { ...current, rooms: roomCount });
+  }, [roomCount]);
+
+  useEffect(() => {
+    const adults = Number(f.adults);
+    if (!Number.isInteger(adults) || adults < 1 || !selectedRooms.length) return;
+    if (totalCapacity >= adults) return;
+    const targetId = lastSelectedId && selectedRooms.some((room) => String(room.id) === String(lastSelectedId))
+      ? lastSelectedId
+      : selectedRooms[selectedRooms.length - 1].id;
+    const target = selectedRooms.find((room) => String(room.id) === String(targetId));
+    const maxAdults = Number(target.id) === 2 ? 4 : Number(target.id) === 3 ? 3 : 4;
+    const needed = Math.ceil((adults - totalCapacity) / maxAdults);
+    onQuantityChange(target.id, target.quantity + needed);
+  }, [f.adults, selectedRooms, totalCapacity, lastSelectedId, onQuantityChange]);
 
   const field = (key, label, props) => (
     <label>
@@ -73,25 +75,26 @@ export default function Booking({ room }) {
     if (nights < 1) return setMessage('Check-out must be after check-in.');
     const roomCount = Number(f.rooms);
     const guestCount = Number(f.adults) + Number(f.children);
-    if (!Number.isInteger(roomCount) || roomCount < 1 || roomCount > maxRooms) {
-      return setMessage(isVilla ? 'Whole villa booking requires one villa.' : `Choose up to ${maxRooms} rooms.`);
+    if (!Number.isInteger(roomCount) || roomCount < 1) {
+      return setMessage('Select at least one room.');
     }
-    if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > maxGuests) {
-      return setMessage(isVilla ? 'Whole villa allows up to 18 guests.' : `This booking allows up to ${maxGuests} guests.`);
+    if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > totalCapacity) {
+      return setMessage('Selected rooms capacity is too low. Add more rooms for all guests.');
     }
     setBusy(true);
     setMessage('');
     try {
-      const { available } = await checkAvailability({
-        CUS_ROOMTYPE: room.id, CUS_FROMDATE: f.from, CUS_TODATE: f.to, CUS_NOOFROOMS: roomCount,
-      });
-      if (!available) return setMessage('Not enough rooms available for these dates. Try other dates.');
+      const checks = await Promise.all(selectedRooms.map((room) => checkAvailability({
+        CUS_ROOMTYPE: room.id, CUS_FROMDATE: f.from, CUS_TODATE: f.to, CUS_NOOFROOMS: room.quantity,
+      })));
+      if (checks.some(({ available }) => !available)) return setMessage('Not enough rooms available for these dates. Try other dates.');
       await createOrder({
-        CUS_NAME: f.name, CUS_EMAIL: f.email, CUS_MOB: f.mobile, CUS_ROOMTYPE: room.id,
-        CUS_FROMDATE: dmy(f.from), CUS_TODATE: dmy(f.to), CUS_NOOFROOMS: Number(f.rooms),
+        CUS_NAME: f.name, CUS_EMAIL: f.email, CUS_MOB: f.mobile,
+        CUS_FROMDATE: dmy(f.from), CUS_TODATE: dmy(f.to),
         CUS_NOOFADULT: Number(f.adults), CUS_NOOFCHILDREN: Number(f.children),
-        CUS_AMTPERROOM: room.price, CUS_AMTPERDAY: perDay, CUS_TOTALAMT: total,
+        CUS_TOTALAMT: total,
         CREATED_DATE: dmy(today), CUS_PAYMENTID: 'PAY_AT_HOTEL', CUS_NOOFDAYS: nights,
+        items: selectedRooms.map((room) => ({ CUS_ROOMTYPE: room.id, CUS_NOOFROOMS: room.quantity })),
       });
       setDone(true);
       setMessage(`Booked. A confirmation was sent to ${f.email}.`);
@@ -110,18 +113,22 @@ export default function Booking({ room }) {
 
   return (
     <form onSubmit={submit}>
-      <h2>Book {room.name}</h2>
+      <h2>Book selected rooms</h2>
+      {selectedRooms.map((room) => <p key={room.id}>{room.name}: {room.quantity}</p>)}
       {field('name', 'Name')}
-      {field('email', 'Email', { type: 'email' })}
+      {field('email', 'Email', {
+        type: 'email',
+        pattern: '[^\\s@]+@[^\\s@]+\\.[^\\s@]+',
+        title: 'Enter a valid email address',
+      })}
       {field('mobile', 'Mobile', { type: 'tel', pattern: '[0-9]{10}', title: '10 digit number' })}
       {field('from', 'Check-in', { type: 'date', min: today })}
       {field('to', 'Check-out', { type: 'date', min: f.from || today })}
-      {field('rooms', 'Rooms', { type: 'number', min: 1, max: Math.max(1, roomsMax), disabled: isVilla || availabilityLoading || soldOut })}
-      {field('adults', 'Adults', { type: 'number', min: 1, max: maxGuests })}
-      {field('children', 'Children', { type: 'number', min: 0, max: maxGuests })}
+      {field('rooms', 'Rooms', { type: 'number', min: 1, readOnly: true })}
+      {field('adults', 'Adults', { type: 'number', min: 1 })}
+      {field('children', 'Children', { type: 'number', min: 0 })}
       <div className="booking-limits">
-        <p><strong>{isVilla ? 'Whole villa limit' : 'Room guest limit'}</strong>: {isVilla ? 'Maximum 18 guests (adults + children).' : `Maximum 2 guests per room (${maxGuests} guests for ${f.rooms} room(s)).`}</p>
-        <p><strong>Swimming pool</strong>: closed from 9 PM to 9 AM.{poolAccess ? ' Deluxe rooms include pool access.' : !isVilla ? ' Classic rooms do not include pool access.' : ''}</p>
+        <p><strong>Room capacity</strong>: {totalCapacity} adults across selected rooms.</p>
       </div>
       <div className="upi-payment">
         <p><strong>UPI payment details</strong></p>
@@ -131,9 +138,7 @@ export default function Booking({ room }) {
       <p>{nights > 0 ? `${nights} night(s), total ₹${total.toLocaleString('en-IN')}. Pay at the hotel.` : 'Choose dates to see the total.'}</p>
       {datesValid && availabilityLoading && <p role="status">Checking availability…</p>}
       {datesValid && availabilityError && <p role="status">{availabilityError}</p>}
-      {datesValid && availability && availableCount === 0 && <p role="status"><strong>Sold out for these dates</strong></p>}
-      {datesValid && availability && availableCount > 0 && <p role="status"><strong>{availableCount} of {availability.total} rooms available</strong></p>}
-      <button disabled={busy || done || availabilityLoading || soldOut || (datesValid && !availability && !availabilityError)}>{busy ? 'Booking…' : done ? 'Booked' : 'Book now'}</button>
+      <button disabled={busy || done || availabilityLoading || soldOut || (datesValid && selectedRooms.some((room) => !availabilityByRoom[room.id]))}>{busy ? 'Booking…' : done ? 'Booked' : 'Book now'}</button>
       <p role="status">{message}</p>
     </form>
   );

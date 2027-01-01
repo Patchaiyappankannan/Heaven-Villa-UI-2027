@@ -1,46 +1,636 @@
-# Heaven Villa Client
+# Lé Heaven Inn UI
 
-React + Vite website for Heaven Villa.
+React + Vite frontend for the Lé Heaven Inn villa website and booking/admin experience.
 
-## Setup
+The UI is a single-page application with:
 
-```powershell
-cd Client
-npm install
-npm run dev
+- A responsive public villa website.
+- Room listing and live availability checks.
+- Booking creation with guest/date/room validation.
+- A protected admin dashboard for bookings, rooms, website content, offers, and images.
+- Dynamic website content loaded from the API.
+- A date-controlled special-offer modal.
+- Vercel SPA routing for `/admin` and hash-based navigation.
+
+## Technology
+
+- React 18
+- React DOM 18
+- Vite 6
+- SweetAlert2
+- Native Fetch API
+- Native browser APIs (`IntersectionObserver`, `localStorage`, `sessionStorage`, hash navigation)
+- CSS in `src/index.css`
+
+No frontend router package is used. Public navigation uses URL hashes, while the admin view is selected by `#admin` or a `/admin` pathname.
+
+## Repository layout
+
+```text
+Heaven-Villa-UI-2027/
+├── index.html               # HTML entry, metadata, favicon, Google Fonts
+├── package.json             # Dependencies and Vite scripts
+├── vercel.json              # SPA rewrites for Vercel
+├── vite.config.js           # React plugin configuration
+├── public/
+│   ├── logo*.jpeg/png       # Brand assets
+│   ├── upi-scanner.png      # Booking UPI scanner
+│   └── photos/              # Default hero/gallery/villa/room images
+└── src/
+    ├── main.jsx             # React entry and OfferProvider
+    ├── App.jsx              # Public layout, navigation, content sync, footer
+    ├── Hero.jsx             # Auto-rotating hero slider
+    ├── Rooms.jsx            # Room cards, map, property details
+    ├── Booking.jsx          # Booking form and availability UI
+    ├── Gallery.jsx          # 3D gallery carousel
+    ├── Photo.jsx            # Image wrapper
+    ├── Admin.jsx            # Login and complete admin dashboard
+    ├── OfferContext.jsx     # Special offer loading/date visibility
+    ├── api.js               # Public API functions
+    ├── apiUrl.js            # VITE_API_URL URL builder
+    ├── content.js           # Default facilities/contact/images
+    └── index.css            # Public and admin styles
 ```
 
-Create `Client/.env`:
+## Requirements
+
+- Node.js 18 or newer recommended.
+- npm.
+- The Heaven Villa API running locally or deployed.
+- A SQL database configured by the API.
+- A valid API admin account for dashboard access.
+
+The frontend does not connect directly to SQL. It communicates with the API through HTTP.
+
+## Install
+
+Run commands from this UI directory:
+
+```powershell
+cd C:\Users\ADMIN\Documents\GitHub\Heavenvilla\Heaven-Villa-UI-2027
+npm install
+```
+
+If `package-lock.json` is present, use `npm ci` for a reproducible install:
+
+```powershell
+npm ci
+```
+
+## Environment variables
+
+Create `.env` in the UI directory:
 
 ```env
 VITE_API_URL=http://localhost:3005
+VITE_UPI_ID=your-upi-id@bank
 ```
 
-For production API:
+### `VITE_API_URL`
 
-```env
-VITE_API_URL=https://your-api-domain.com
+Base URL of the Heaven Villa API.
+
+- Local example: `http://localhost:3005`
+- Production example: `https://api.example.com`
+- If omitted, API URLs are relative to the frontend origin.
+
+`src/apiUrl.js` removes trailing slashes from the value and creates URLs such as:
+
+```text
+http://localhost:3005/roomlist
+http://localhost:3005/content
+http://localhost:3005/admin/orders
 ```
 
-## Commands
+For a separate production frontend and API, set the API domain and ensure the API enables CORS for the frontend origin.
+
+### `VITE_UPI_ID`
+
+UPI ID displayed in the booking form. It is not used to process a payment; the UI currently describes booking as “Pay at the hotel.”
+
+The UPI scanner image is loaded from:
+
+```text
+/upi-scanner.png
+```
+
+Replace the file in `public/` to change the scanner.
+
+## Run locally
+
+Start the API first, then start the UI:
+
+```powershell
+npm run dev
+```
+
+Vite prints the local URL, normally:
+
+```text
+http://localhost:5173
+```
+
+The public site is available at `/`. The admin dashboard is available at:
+
+```text
+http://localhost:5173/#admin
+```
+
+or:
+
+```text
+http://localhost:5173/admin
+```
+
+`/admin` is handled by Vite’s SPA fallback during development.
+
+## npm scripts
 
 ```powershell
 npm run dev      # Start Vite development server
-npm run build    # Create production build in dist/
-npm run preview  # Preview production build
+npm run build    # Build production files into dist/
+npm run preview  # Preview the dist/ build locally
 ```
 
-## Project files
+There is currently no lint or test script.
 
-- `src/App.jsx` — main website layout
-- `src/Hero.jsx` — auto slider hero
-- `src/Rooms.jsx` — rooms, booking and Google Map
-- `src/Gallery.jsx` — 3D gallery carousel
-- `src/Booking.jsx` — booking form
-- `src/api.js` — API requests
-- `src/content.js` — default contact/facility content
-- `public/photos/` — website/gallery images
+## Public website behavior
 
-## Git ignore
+### Navigation
 
-`node_modules`, `dist`, `.env`, logs, editor files and temporary files are ignored by `Client/.gitignore`.
+The top navigation links to:
+
+- `#home`
+- `#facilities`
+- `#rooms`
+- `#gallery`
+- `#contact`
+
+The active menu item follows the section currently in the viewport. The mobile menu closes after a navigation link is selected.
+
+### Hero
+
+`Hero.jsx` displays `content.heroImages` when available, otherwise `content.js` defaults. It:
+
+- Rotates every five seconds.
+- Supports previous/next controls.
+- Supports dot navigation.
+- Stops rotating when only one image exists.
+- Resets the active index when the image list changes.
+
+Hero images can be added, deleted, reordered, and saved through the admin Images tab.
+
+### Facilities
+
+Facilities are loaded from API `GET /content`. If API content is unavailable, the UI uses defaults from `content.js`.
+
+Each facility is stored as a two-item array:
+
+```text
+[facility name, description]
+```
+
+In the admin Website content tab, facilities are edited one per line:
+
+```text
+Swimming pool | Pool access for Deluxe rooms.
+Extra beds | Extra beds are provided.
+```
+
+### Rooms
+
+`Rooms.jsx` calls `GET /roomlist` through `src/api.js`.
+
+The frontend accepts several common database column names:
+
+- ID: `ROOM_TYPE`, `ROOMTYPE`, `ROOM_ID`, `id`, `ID`
+- Name: `ROOM_NAME`, `ROOMNAME`, `name`, `NAME`
+- Price: `ROOM_PRICE`, `PRICE`, `AMOUNT`, `price`, `COST`
+- Description: `ROOM_DESC`, `DESCRIPTION`, `description`
+- Image: `ROOM_IMAGE`, `IMAGE`, `image`
+
+If a room is missing a name or price, the UI uses `Room` and `0`. A missing description uses a default private-stay description.
+
+The room image is selected from dynamic `content.images.rooms` by room ID, then from a name-based fallback, then from the villa image.
+
+### Booking flow
+
+Selecting a room opens the booking form.
+
+The form:
+
+- Requires name, email, mobile, check-in, and check-out.
+- Requires a 10-digit mobile number.
+- Prevents check-in before today.
+- Requires checkout after check-in.
+- Calculates nights and total.
+- Checks availability after dates are selected.
+- Limits room count based on availability.
+- Applies whole-villa or individual-room guest limits.
+- Checks availability again at submission.
+- Creates the booking through `POST /orders`.
+- Displays a success or failure message.
+
+Room behavior:
+
+- Room type 1: whole villa, room count uses the database `ROOM_COUNT` value, maximum 18 guests per villa.
+- Room type 2: Deluxe, room count uses the database `ROOM_COUNT` value, maximum 2 guests per room.
+- Room type 3: Classic, room count uses the database `ROOM_COUNT` value, maximum 2 guests per room.
+
+The UI uses the live availability count as the customer room-count maximum. The API uses the database `ROOM_COUNT` as the final room-count limit, with 1 Whole Villa / 3 Deluxe / 2 Classic as fallback values when `ROOM_COUNT` is missing.
+
+The API remains the final authority for availability and booking validation.
+
+### Availability
+
+`GET /availability?roomType=<id>&checkIn=<yyyy-mm-dd>&checkOut=<yyyy-mm-dd>` returns:
+
+```json
+{
+  "roomType": 2,
+  "total": 3,
+  "booked": 1,
+  "available": 2
+}
+```
+
+The UI also uses `POST /check-availability` before creating a booking.
+
+### Booking API payload
+
+`POST /orders` receives a JSON body containing:
+
+```text
+CUS_NAME
+CUS_EMAIL
+CUS_MOB
+CUS_ROOMTYPE
+CUS_FROMDATE        # dd/mm/yyyy in the current UI payload
+CUS_TODATE          # dd/mm/yyyy in the current UI payload
+CUS_NOOFROOMS
+CUS_NOOFADULT
+CUS_NOOFCHILDREN
+CUS_AMTPERROOM
+CUS_AMTPERDAY
+CUS_TOTALAMT
+CREATED_DATE
+CUS_PAYMENTID
+CUS_NOOFDAYS
+```
+
+The UI sends `CUS_PAYMENTID` as `PAY_AT_HOTEL`.
+
+If booking creation succeeds but email delivery fails, the API returns an error beginning with `Error sending email`. The UI treats this as a saved booking with a confirmation-email warning.
+
+### Gallery
+
+`Gallery.jsx` renders a 3D carousel:
+
+- Auto advances every 4.5 seconds.
+- Pauses on mouse hover or keyboard focus.
+- Supports previous/next buttons.
+- Supports dot navigation.
+- Clicking a side card brings it to the front.
+- Uses lazy-loaded images.
+
+Dynamic gallery images come from `content.images.gallery`.
+
+### Dynamic content
+
+`App.jsx` loads `GET /content` on startup and after a `websiteContentRevision` storage event.
+
+`OfferContext.jsx` independently loads `GET /content` for the offer modal.
+
+The UI uses defaults from `content.js` when API content is:
+
+- Unavailable.
+- Invalid.
+- Missing a field.
+
+Dynamic content includes:
+
+- Facilities.
+- Contact details.
+- Map embed/link.
+- Home image.
+- Room images.
+- Gallery images.
+- Hero images.
+- Special offer.
+
+### Special offer modal
+
+The offer modal is shown only when:
+
+- `offer.enabled === true`
+- `offer.startDate` exists.
+- `offer.endDate` exists.
+- Today is within the inclusive date range.
+- The user has not closed it during the current page session.
+
+Dates are compared using the `Asia/Kolkata` timezone. Closing the modal sets an in-memory closed state, not a permanent browser preference.
+
+The admin dashboard can enable/disable an offer immediately. Content changes dispatch `websiteContentRevision` in the current window and set a storage key for other tabs.
+
+### Contact and map
+
+The footer displays:
+
+- Address.
+- Phone numbers separated by commas.
+- Email.
+- Google Maps link.
+- WhatsApp floating link.
+
+Phone numbers are converted to `tel:+91...` links. The UI adds `+91` to display text when it is missing.
+
+The rooms page embeds `contact.mapEmbed`. The API validates map embed URLs when content is saved.
+
+## Admin dashboard
+
+Open `#admin` or `/admin` to access the dashboard.
+
+### Login
+
+The login form calls:
+
+```text
+POST /admin/login
+```
+
+The API returns a JWT. The UI stores it in `sessionStorage` under `adminToken`.
+
+The token is sent as:
+
+```text
+Authorization: Bearer <token>
+```
+
+The dashboard:
+
+- Restores the token from `sessionStorage`.
+- Loads orders, rooms, and content.
+- Logs out on a 401 response.
+- Clears the token on logout.
+
+Session storage means the token does not persist after the browser tab/session closes.
+
+### Dashboard tabs
+
+#### Dashboard
+
+- All bookings count.
+- Upcoming bookings count.
+- Check-ins today.
+- Total booked value.
+- Upcoming booking table.
+
+#### Bookings
+
+- Search by guest name or mobile.
+- View guest, mobile, room, dates, and total.
+- Delete a booking.
+
+#### Rooms
+
+- Add a room.
+- Edit room table fields.
+- Delete a room.
+- View availability for room types 1, 2, and 3 across a date range.
+
+Room fields are dynamic and come from the API’s `roomslist` table schema. The UI uses `data.columns` and `data.rooms` returned by `GET /admin/rooms`.
+
+#### Website content
+
+- Edit facilities.
+- Edit address, phone, email.
+- Edit map embed URL.
+- Edit map link.
+- Save content to `PUT /admin/content`.
+
+#### Images
+
+- Upload JPG, PNG, or WebP up to 5 MB.
+- Add gallery images.
+- Add hero images.
+- Replace whole-villa, Deluxe, Classic, or home image.
+- Upload/update special-offer image.
+- Delete hero images.
+- Reorder hero images.
+- Save website content.
+- Enable/disable a special offer.
+- Edit offer title, description, dates, and button text.
+
+The offer image upload is published immediately through `PUT /admin/content`. Other image uploads are staged in UI state and require **Save website** to publish.
+
+### Admin API endpoints used
+
+```text
+POST   /admin/login
+GET    /admin/orders
+DELETE /admin/orders/:id
+GET    /admin/rooms
+POST   /admin/rooms
+PUT    /admin/rooms/:id
+DELETE /admin/rooms/:id
+PUT    /admin/content
+PUT    /admin/offer-enabled
+POST   /admin/upload
+DELETE /admin/upload/:filename
+GET    /content
+GET    /availability
+```
+
+The API is responsible for JWT validation, login attempt limits, SQL updates, content validation, image upload validation, and authorization.
+
+## API contract summary
+
+The UI expects the API to provide:
+
+```text
+GET  /roomlist
+POST /check-availability
+GET  /availability
+POST /orders
+GET  /content
+```
+
+Admin endpoints are listed above.
+
+The API should serve uploaded files at:
+
+```text
+/uploads/<filename>
+```
+
+The UI converts a relative upload URL to an absolute API URL using `apiUrl()`.
+
+## Production build
+
+Build:
+
+```powershell
+npm run build
+```
+
+Output:
+
+```text
+dist/
+```
+
+Preview:
+
+```powershell
+npm run preview
+```
+
+The preview server is only for local verification. Deploy `dist/` to a static host or use Vercel.
+
+## Vercel deployment
+
+`vercel.json` contains SPA rewrites:
+
+```json
+{
+  "rewrites": [
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/admin/", "destination": "/index.html" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+The rewrites ensure direct `/admin` requests load the SPA.
+
+For Vercel:
+
+1. Set the project root to `Heaven-Villa-UI-2027`.
+2. Set build command to `npm run build`.
+3. Set output directory to `dist`.
+4. Set environment variables:
+   - `VITE_API_URL`
+   - `VITE_UPI_ID`
+5. Deploy.
+6. Verify `/`, `/admin`, and `/#admin`.
+
+Environment variables are compiled into the frontend during `npm run build`. Changing them requires a rebuild/redeploy.
+
+## Static asset behavior
+
+Files under `public/` are copied to the build root.
+
+Examples:
+
+```text
+public/logo.jpeg       -> /logo.jpeg
+public/upi-scanner.png -> /upi-scanner.png
+public/photos/...      -> /photos/...
+```
+
+Do not import public assets with `src/assets/...` assumptions. The UI uses root-relative URLs such as `/photos/hero1.jpg`.
+
+## Content defaults
+
+`src/content.js` contains fallback:
+
+- Facilities.
+- Address.
+- Phone.
+- Email.
+- Map embed/link.
+- Gallery images.
+- Home image.
+- Room images.
+- Hero images.
+
+Defaults are used only as fallback content. The API content is the source of truth when available.
+
+## Troubleshooting
+
+### Rooms show “Rooms could not be loaded”
+
+- Confirm the API is running.
+- Confirm `VITE_API_URL` points to the API.
+- Open `GET /roomlist` directly.
+- Check browser Network/CORS errors.
+- Confirm the API SQL database is reachable.
+
+### API calls use the wrong domain
+
+- Check `.env`.
+- Restart `npm run dev` after changing environment variables.
+- Rebuild/redeploy after changing production environment variables.
+- Confirm `VITE_API_URL` does not have a trailing slash; the builder removes it, but a clean URL is best.
+
+### Admin login fails
+
+- Confirm API `ADMIN_USER` and `ADMIN_PASSWORD`.
+- Confirm API `JWT_SECRET`.
+- Confirm the API is reachable.
+- Check login attempt limits.
+- Clear `sessionStorage` and retry.
+
+### Admin session expires
+
+JWTs expire after eight hours in the current API. Log in again.
+
+### Uploaded image does not appear
+
+- Confirm upload target.
+- Confirm file type is JPG, PNG, or WebP.
+- Confirm file size is 5 MB or smaller.
+- For non-offer-image uploads, click **Save website**.
+- Confirm API `/uploads` static serving works.
+- Check browser Network errors.
+
+### Offer modal does not appear
+
+- Confirm `offer.enabled` is true.
+- Confirm start/end dates.
+- Confirm today is within the inclusive range.
+- Confirm the modal was not closed in the current page session.
+- Confirm `GET /content` returns the offer.
+- Confirm `Asia/Kolkata` date behavior.
+
+### `/admin` returns a host error
+
+- Confirm SPA rewrites are deployed.
+- Confirm `vercel.json` is in the UI project root.
+- Use `/#admin` as a fallback.
+
+### Build succeeds but production API calls fail
+
+- Confirm `VITE_API_URL` was set before the build.
+- Confirm CORS allows the frontend origin.
+- Confirm HTTPS mixed-content rules are not blocking HTTP API calls.
+- Confirm the API domain and routes are correct.
+
+## Security notes
+
+- Do not put API admin passwords or JWT secrets in frontend `.env`.
+- `VITE_*` variables are exposed to browser code and must never contain secrets.
+- Admin JWTs are stored in `sessionStorage`.
+- The API must enforce authorization for all `/admin/*` routes.
+- The frontend validates UX behavior, but the API is the security and booking authority.
+- Avoid committing `.env` files or credentials.
+
+## Development notes
+
+- Public and admin UI are in one React application.
+- `App.jsx` detects admin mode through `location.hash === '#admin'` or `location.pathname.startsWith('/admin')`.
+- Public content loading is skipped in admin mode.
+- Admin active tab is stored in `history.state.adminTab`.
+- `websiteContentRevision` is used to notify same-window and cross-tab content listeners.
+- `OfferContext` and `App` both fetch `/content`; this supports independent offer visibility and website content updates.
+- The API is the final authority for room prices, availability, booking limits, and database updates.
+
+## Related API
+
+The frontend is designed to work with the sibling project:
+
+```text
+Heaven-Villa-API-2027/
+```
+
+Run the API according to its own README/configuration. The UI requires its HTTP endpoints and SQL schema to be available.
