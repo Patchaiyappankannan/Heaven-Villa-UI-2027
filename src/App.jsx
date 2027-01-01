@@ -32,6 +32,7 @@ export default function App() {
   const [hash, setHash] = useState(location.hash);
   const [open, setOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(true);
+  const [offerShown, setOfferShown] = useState(false);
   useEffect(() => {
     const update = () => setHash(location.hash);
     addEventListener('hashchange', update);
@@ -70,12 +71,13 @@ export default function App() {
   const { facilities, contact } = content;
   const displayImages = content.images || defaults.images;
   const offer = { ...defaults.offer, ...(content.offer || {}) };
-  const offerFingerprint = JSON.stringify(offer);
   const todayKolkata = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const offerEnabled = offer.enabled === true || offer.enabled === 'true';
   const offerActive = offerEnabled && (!offer.startDate || todayKolkata >= offer.startDate) &&
     (!offer.endDate || todayKolkata <= offer.endDate);
-  const offerDismissed = sessionStorage.getItem('offerDismissed') === offerFingerprint;
+  useEffect(() => {
+    if (offerActive) setOfferShown(true);
+  }, [offerActive]);
   useEffect(() => {
     if (!isAdmin) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [isAdmin]);
@@ -126,21 +128,16 @@ export default function App() {
           <li><a className="cta" href="#rooms" onClick={() => setOpen(false)}>Book now</a></li>
         </ul>
       </nav>
-      {offerOpen && offerActive && !offerDismissed && (
-        <div className="offer-modal" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setOfferOpen(false)}>
+      {offerOpen && offerShown && (
+        <div className="offer-modal" role="presentation">
           <div className="offer-dialog" role="dialog" aria-modal="true" aria-label={offer.title || 'Special offer'}>
             <button className="offer-modal-close" type="button" aria-label="Close offer" onClick={() => {
-              sessionStorage.setItem('offerDismissed', offerFingerprint);
               setOfferOpen(false);
             }}>×</button>
             <img src={offer.image || defaults.offer.image} alt={offer.title || 'Special offer'} />
-            {(offer.title || offer.description || offer.buttonText) && <div className="offer-dialog-copy">
+            {(offer.title || offer.description) && <div className="offer-dialog-copy">
               {offer.title && <h2>{offer.title}</h2>}
               {offer.description && <p>{offer.description}</p>}
-              {offer.buttonText && <a className="cta" href="#rooms" onClick={() => {
-                sessionStorage.setItem('offerDismissed', offerFingerprint);
-                setOfferOpen(false);
-              }}>{offer.buttonText}</a>}
             </div>}
           </div>
         </div>

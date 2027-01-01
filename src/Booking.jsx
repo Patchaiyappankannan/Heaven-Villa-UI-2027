@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { checkAvailability, createOrder } from './api';
+import { useEffect, useState } from 'react';
+import { checkAvailability, createOrder, getAvailability } from './api';
 
 // DB-la dates dd/mm/yyyy; availability check-ku yyyy-mm-dd
 const dmy = (iso) => iso.split('-').reverse().join('/');
@@ -11,6 +11,9 @@ export default function Booking({ room }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [availability, setAvailability] = useState(null);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState('');
 
   const nights = f.from && f.to ? Math.round((new Date(f.to) - new Date(f.from)) / 86400000) : 0;
   const perDay = room.price * Number(f.rooms);
@@ -19,6 +22,44 @@ export default function Booking({ room }) {
   const maxRooms = isVilla ? 1 : Number(room.id) === 2 ? 3 : 2;
   const maxGuests = isVilla ? 18 : 2 * Number(f.rooms);
   const poolAccess = Number(room.id) === 2;
+  const datesValid = f.from && f.to && nights >= 1;
+  const availableCount = availability?.available;
+  const soldOut = datesValid && availability && availableCount === 0;
+  const hardMaxRooms = isVilla ? 1 : Number(room.id) === 2 ? 3 : 2;
+  const roomsMax = availability ? availability.available : hardMaxRooms;
+
+  useEffect(() => {
+    if (!datesValid) {
+      setAvailability(null);
+      setAvailabilityError('');
+      setAvailabilityLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setAvailability(null);
+    setAvailabilityLoading(true);
+    setAvailabilityError('');
+    getAvailability(room.id, f.from, f.to)
+      .then((result) => {
+        if (!cancelled) setAvailability(result);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAvailability(null);
+          setAvailabilityError('Could not check availability.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAvailabilityLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [room.id, f.from, f.to, datesValid]);
+
+  useEffect(() => {
+    if (availability && availableCount > 0 && Number(f.rooms) > availableCount) {
+      setF((current) => ({ ...current, rooms: availableCount }));
+    }
+  }, [availability, availableCount, f.rooms]);
 
   const field = (key, label, props) => (
     <label>
@@ -75,7 +116,7 @@ export default function Booking({ room }) {
       {field('mobile', 'Mobile', { type: 'tel', pattern: '[0-9]{10}', title: '10 digit number' })}
       {field('from', 'Check-in', { type: 'date', min: today })}
       {field('to', 'Check-out', { type: 'date', min: f.from || today })}
-      {field('rooms', 'Rooms', { type: 'number', min: 1, max: maxRooms, disabled: isVilla })}
+      {field('rooms', 'Rooms', { type: 'number', min: 1, max: Math.max(1, roomsMax), disabled: isVilla || availabilityLoading || soldOut })}
       {field('adults', 'Adults', { type: 'number', min: 1, max: maxGuests })}
       {field('children', 'Children', { type: 'number', min: 0, max: maxGuests })}
       <div className="booking-limits">
@@ -88,7 +129,11 @@ export default function Booking({ room }) {
         <img src="/upi-scanner.png" alt="UPI scanner" />
       </div>
       <p>{nights > 0 ? `${nights} night(s), total ₹${total.toLocaleString('en-IN')}. Pay at the hotel.` : 'Choose dates to see the total.'}</p>
-      <button disabled={busy || done}>{busy ? 'Booking…' : done ? 'Booked' : 'Book now'}</button>
+      {datesValid && availabilityLoading && <p role="status">Checking availability…</p>}
+      {datesValid && availabilityError && <p role="status">{availabilityError}</p>}
+      {datesValid && availability && availableCount === 0 && <p role="status"><strong>Sold out for these dates</strong></p>}
+      {datesValid && availability && availableCount > 0 && <p role="status"><strong>{availableCount} of {availability.total} rooms available</strong></p>}
+      <button disabled={busy || done || availabilityLoading || soldOut || (datesValid && !availability && !availabilityError)}>{busy ? 'Booking…' : done ? 'Booked' : 'Book now'}</button>
       <p role="status">{message}</p>
     </form>
   );

@@ -92,12 +92,12 @@ header div { flex:1; min-width:16rem; }
 .wrap { max-width:72rem; margin:3rem auto 0; padding:0 1rem; }
 h2 { font-size:1.8rem; }
 .offer-modal { position:fixed; z-index:30; inset:0; display:grid; place-items:center; padding:1rem; background:rgba(77,64,53,.82); }
-.offer-dialog { position:relative; width:min(24rem,calc(100% - 2rem)); max-height:92vh; overflow:hidden; padding:.75rem; text-align:center; background:#fff; border-radius:16px; box-shadow:0 1.5rem 4rem rgba(0,0,0,.35); }
-.offer-dialog img { display:block; width:100%; height:min(calc(92vh - 22rem),28rem); margin:auto; border-radius:10px; object-fit:contain; }
-.offer-modal-close { position:absolute; z-index:2; top:.65rem; right:.65rem; width:2.25rem; height:2.25rem; padding:0; font-size:1.5rem; line-height:1; border-radius:50%; background:var(--ink); color:#fff; }
-.offer-dialog-copy { padding:.85rem .25rem .25rem; }
+.offer-dialog { position:relative; display:flex; flex-direction:column; width:fit-content; max-width:92vw; max-height:90dvh; overflow:hidden; padding:3.75rem .75rem .75rem; text-align:center; background:#fff; border-radius:16px; box-shadow:0 1.5rem 4rem rgba(0,0,0,.35); }
+.offer-dialog img { display:block; width:auto; height:auto; max-width:100%; max-height:calc(90dvh - 7rem); margin:0 auto; border-radius:10px; object-fit:contain; }
+.offer-modal-close { position:absolute; z-index:2; top:.65rem; right:.65rem; width:2.75rem; height:2.75rem; min-width:2.75rem; min-height:2.75rem; padding:0; font-size:1.75rem; line-height:1; border-radius:50%; background:var(--ink); color:#fff; }
+.offer-dialog-copy { flex-shrink:0; padding:.85rem .25rem .25rem; }
 .offer-dialog-copy h2 { color:var(--leaf); margin:.25rem 0 .45rem; }
-.offer-dialog-copy p { margin:.35rem 0 .75rem; color:#6B5B50; line-height:1.45; }
+.offer-dialog-copy p { display:-webkit-box; overflow:hidden; margin:.35rem 0 .75rem; color:#6B5B50; line-height:1.45; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
 .hero-manager { display:grid; gap:.75rem; }
 .hero-manager-item { display:grid; grid-template-columns:8rem 1fr auto auto auto; gap:.5rem; align-items:center; padding:.65rem; border:1px solid #E8DCCF; border-radius:8px; }
 .hero-manager-item img { width:8rem; height:5rem; object-fit:cover; border-radius:6px; }
@@ -167,6 +167,7 @@ footer { background:linear-gradient(145deg,#4D4035,#4D4035); color:#fff; margin-
   .property-detail-grid { grid-template-columns:1fr; }
   .facilities { grid-template-columns:1fr 1fr; }
   .facilities li:nth-child(n) { grid-column:auto; border-radius:14px; }
+  .offer-dialog-copy h2 { font-size:1.25rem; }
 }
 @media (max-width:70rem) {
   .property-detail-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -215,6 +216,8 @@ nav ul a:not(.cta):hover, nav ul a.on { color:var(--leaf); border-color:var(--su
 .shell main.admin form.panel.grid > h3,.shell main.admin form.panel.grid > button,.shell main.admin form.panel.grid > div { grid-column:1/-1; }
 .shell main.admin form.panel.grid label { min-width:0; }
 .shell main.admin form.panel.grid input,.shell main.admin form.panel.grid textarea,.shell main.admin form.panel.grid select { min-width:0; }
+.shell main.admin form.room-editor { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.85rem 1rem; }
+.shell main.admin form.room-editor > h3,.shell main.admin form.room-editor > div { grid-column:1/-1; }
 .shell main.admin .scroll { max-width:100%; }
 .shell main.admin .scroll { overflow-x:auto; width:100%; }
 .shell main.admin table { min-width:52rem; }
@@ -238,6 +241,7 @@ nav ul a:not(.cta):hover, nav ul a.on { color:var(--leaf); border-color:var(--su
 .offer-toggle input:checked + .offer-toggle-track { background:var(--leaf); }
 .offer-toggle input:checked + .offer-toggle-track span { transform:translateX(1.2rem); }
 .offer-toggle input:focus-visible + .offer-toggle-track { outline:3px solid var(--sun); outline-offset:2px; }
+.offer-status { margin-left:auto; color:#6B5B50; font-size:.82rem; font-weight:600; white-space:nowrap; }
 .login { width:min(92%,26rem); padding:1.5rem; box-shadow:0 .75rem 2rem rgba(77,64,53,.12); }
 .login img { width:8rem; background:#fff; border-radius:50%; padding:.25rem; justify-self:center; }
 .password-field { position:relative; }
@@ -254,6 +258,7 @@ textarea { font:inherit; padding:.5rem; border:1px solid #C9B39E; border-radius:
   .shell main.admin { padding:1rem; }
   .shell main.admin form.panel.grid { grid-template-columns:1fr; }
   .shell main.admin form.panel.grid > * { grid-column:1; }
+  .shell main.admin form.room-editor { grid-template-columns:1fr; }
   .shell main.admin .stats { grid-template-columns:1fr 1fr; }
 }
 html,body,#root { max-width:100%; overflow-x:hidden; }

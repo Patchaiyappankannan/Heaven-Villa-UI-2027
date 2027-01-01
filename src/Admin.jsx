@@ -7,6 +7,11 @@ const TOKEN_KEY = 'adminToken';
 const tabs = ['Dashboard', 'Bookings', 'Rooms', 'Website content', 'Images'];
 const iso = (d) => String(d).split('/').reverse().join('-');
 const money = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+const tomorrowIso = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toLocaleDateString('en-CA');
+};
 
 export default function Admin() {
   const [username, setUsername] = useState('');
@@ -21,6 +26,10 @@ export default function Admin() {
   const [confirm, setConfirm] = useState('');
   const [uploadTarget, setUploadTarget] = useState('gallery');
   const [uploadFile, setUploadFile] = useState(null);
+  const [availabilityFrom, setAvailabilityFrom] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [availabilityTo, setAvailabilityTo] = useState(tomorrowIso);
+  const [availabilityRows, setAvailabilityRows] = useState([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
 
   async function call(path, method = 'GET', body) {
     const res = await fetch(API + path, {
@@ -172,6 +181,21 @@ export default function Admin() {
       } else await Swal.fire({ icon: 'error', title: 'Error', text: e.message });
     });
   }, [token]);
+  useEffect(() => {
+    if (tab !== 'Rooms' || !availabilityFrom || !availabilityTo || availabilityTo <= availabilityFrom) {
+      setAvailabilityRows([]);
+      return;
+    }
+    let cancelled = false;
+    setAvailabilityLoading(true);
+    Promise.all([1, 2, 3].map((roomType) => fetch(API + '/availability?' + new URLSearchParams({
+      roomType: String(roomType), checkIn: availabilityFrom, checkOut: availabilityTo,
+    })).then((res) => res.ok ? res.json() : Promise.reject(new Error('Availability failed')))))
+      .then((rows) => { if (!cancelled) setAvailabilityRows(rows); })
+      .catch(() => { if (!cancelled) setAvailabilityRows([]); })
+      .finally(() => { if (!cancelled) setAvailabilityLoading(false); });
+    return () => { cancelled = true; };
+  }, [tab, availabilityFrom, availabilityTo]);
 
   if (!sessionChecked) return <div className="panel login">Loading...</div>;
   if (!token) return (
@@ -230,6 +254,25 @@ export default function Admin() {
       localStorage.setItem('websiteContentRevision', String(Date.now()));
     }, 'Website updated');
   };
+  async function setOfferEnabled(enabled) {
+    const previous = data.offer.enabled;
+    setData({ ...data, offer: { ...data.offer, enabled } });
+    try {
+      await call('/admin/offer-enabled', 'PUT', { enabled });
+      localStorage.setItem('websiteContentRevision', String(Date.now()));
+      await Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: enabled ? 'Special offer enabled' : 'Special offer disabled',
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    } catch (e) {
+      setData((current) => ({ ...current, offer: { ...current.offer, enabled: previous } }));
+      await Swal.fire({ icon: 'error', title: 'Could not update offer', text: e.message });
+    }
+  }
 
   return (
     <div className="shell">
@@ -277,12 +320,39 @@ export default function Admin() {
           </div>
         )}
         {tab === 'Rooms' && [...data.rooms, null].map((room) => (
-          <form key={room ? JSON.stringify(room) : 'new'} className="panel grid" onSubmit={(e) => saveRoom(e, room)}>
+          <form key={room ? JSON.stringify(room) : 'new'} className="panel grid room-editor" onSubmit={(e) => saveRoom(e, room)}>
             <h3>{room ? `Room ${room._id}` : 'Add a room'}</h3>
-            {data.columns.map((c) => <label key={c}>{c}<input name={c} defaultValue={room?.[c] ?? ''} /></label>)}
+            {data.columns.map((c) => {
+              const isCount = c === 'ROOM_COUNT';
+              const value = room ? (room[c] ?? '') : (isCount ? '1' : '');
+              return <label key={c}>{c}<input name={c} type={isCount || c === 'COST' ? 'number' : 'text'}
+                min={isCount || c === 'COST' ? 1 : undefined} defaultValue={value} /></label>;
+            })}
             <div><button>{room ? 'Save changes' : 'Add room'}</button> {room && remove('/admin/rooms/' + room._id)}</div>
           </form>
         ))}
+        {tab === 'Rooms' && (
+          <div className="panel">
+            <h3>Room availability</h3>
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))', maxWidth: '30rem' }}>
+              <label>Check-in<input type="date" value={availabilityFrom} onChange={(e) => setAvailabilityFrom(e.target.value)} /></label>
+              <label>Check-out<input type="date" min={availabilityFrom} value={availabilityTo} onChange={(e) => setAvailabilityTo(e.target.value)} /></label>
+            </div>
+            {availabilityLoading && <p>Checking availability…</p>}
+            {!availabilityLoading && availabilityTo <= availabilityFrom && <p>Check-out must be after check-in.</p>}
+            {!availabilityLoading && availabilityTo > availabilityFrom && (
+              <div className="scroll">
+                <table>
+                  <thead><tr>{['Room type', 'Total', 'Booked', 'Available'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                  <tbody>{availabilityRows.map((row) => {
+                    const room = data.rooms.find((r) => Number(r._id) === row.roomType);
+                    return <tr key={row.roomType}><td>{room?.NAME || ['Whole Villa', 'Deluxe', 'Classic'][row.roomType - 1]}</td><td>{row.total}</td><td>{row.booked}</td><td>{row.available}</td></tr>;
+                  })}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
         {tab === 'Website content' && (
           <form className="panel grid" onSubmit={saveContent}>
             <label>Facilities (one per line: name | description)
@@ -329,9 +399,10 @@ export default function Admin() {
             {uploadTarget === 'offerImage' && <h3>Special offer</h3>}
             {uploadTarget === 'offerImage' && <>
             <label className="offer-toggle">
-              <input type="checkbox" checked={data.offer.enabled} onChange={(e) => setData({ ...data, offer: { ...data.offer, enabled: e.target.checked } })} />
+              <input type="checkbox" checked={data.offer.enabled} onChange={(e) => setOfferEnabled(e.target.checked)} />
               <span className="offer-toggle-track" aria-hidden="true"><span /></span>
               <span>Enabled</span>
+              <span className="offer-status">{data.offer.enabled ? 'Special offer enabled' : 'Special offer disabled'}</span>
             </label>
             <label>Title<input value={data.offer.title || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, title: e.target.value } })} /></label>
             <label>Description<textarea value={data.offer.description || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, description: e.target.value } })} /></label>

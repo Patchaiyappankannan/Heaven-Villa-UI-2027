@@ -25,4 +25,11 @@ export async function getRooms() {
   }));
 }
 export const checkAvailability = (body) => request('/check-availability', body);
+export async function getAvailability(roomType, checkIn, checkOut) {
+  const params = new URLSearchParams({ roomType: String(roomType), checkIn, checkOut });
+  const res = await fetch(BASE + '/availability?' + params.toString());
+  const text = await res.text();
+  if (!res.ok) throw new Error(text);
+  return JSON.parse(text);
+}
 export const createOrder = (body) => request('/orders', body);
