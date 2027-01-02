@@ -39,6 +39,17 @@ export default function App() {
     addEventListener('hashchange', update);
     return () => removeEventListener('hashchange', update);
   }, []);
+  useEffect(() => {
+    if (!open) return;
+    const handleEscape = (event) => event.key === 'Escape' && setOpen(false);
+    const handleResize = () => window.innerWidth > 1120 && setOpen(false);
+    addEventListener('keydown', handleEscape);
+    addEventListener('resize', handleResize);
+    return () => {
+      removeEventListener('keydown', handleEscape);
+      removeEventListener('resize', handleResize);
+    };
+  }, [open]);
   const isAdmin = hash === '#admin' || location.pathname.startsWith('/admin');
   const [content, setContent] = useState(defaults);
   const [active, setActive] = useState('home');
@@ -111,12 +122,12 @@ export default function App() {
           <img src="/logo.jpeg" alt="Lé Heaven Inn home" />
           <span className="nav-brand-copy"><strong>Lé Heaven Inn</strong><small>Eco-Friendly Villa</small></span>
         </a>
-        <button className="toggle" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button className={`toggle ${open ? 'open' : ''}`} aria-label={open ? 'Close menu' : 'Open menu'} aria-controls="site-menu" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span aria-hidden="true" />
           <span aria-hidden="true" />
           <span aria-hidden="true" />
         </button>
-        <ul className={open ? 'open' : ''}>
+        <ul id="site-menu" className={open ? 'open' : ''}>
           {menu.map(([id, label]) => <li key={id}><a href={'#' + id} className={active === id ? 'on' : ''} onClick={() => setOpen(false)}>{label}</a></li>)}
           <li><a className="cta" href="#rooms" onClick={() => setOpen(false)}>Book now</a></li>
         </ul>
