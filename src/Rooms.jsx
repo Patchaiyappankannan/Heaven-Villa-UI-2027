@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getRooms } from './api';
+import { getAvailability, getRooms } from './api';
 import Booking from './Booking.jsx';
 
 const fallbackRoomImage = (name) => ({
@@ -15,13 +15,36 @@ export default function Rooms({ contact, roomImages }) {
   const [status, setStatus] = useState('Loading rooms…');
   const [quantities, setQuantities] = useState({});
   const [lastSelectedId, setLastSelectedId] = useState(null);
+  const [dates, setDates] = useState({ from: '', to: '' });
+  const [availabilityByRoom, setAvailabilityByRoom] = useState({});
+  const [availabilityLoadingState, setAvailabilityLoadingState] = useState(false);
+  const [availabilityResultKey, setAvailabilityResultKey] = useState('');
+  const [availabilityError, setAvailabilityError] = useState('');
+  const [quantityMessage, setQuantityMessage] = useState({});
   const mapEmbedUrl = contact.mapEmbed || 'https://maps.google.com/maps?width=100%25&height=600&hl=en&q=13.0449408,80.1964032&t=&z=17&ie=UTF8&iwloc=B&output=embed';
-  const deluxeCount = rooms.find((room) => Number(room.id) === 2)?.capacity || 3;
-  const classicCount = rooms.find((room) => Number(room.id) === 3)?.capacity || 2;
+  const deluxeCount = rooms.find((room) => Number(room.id) === 2)?.capacity ?? 0;
+  const classicCount = rooms.find((room) => Number(room.id) === 3)?.capacity ?? 0;
+  const datesValid = dates.from && dates.to && dates.to > dates.from;
+  const availabilityKey = `${dates.from}|${dates.to}`;
+  const availabilityLoading = Boolean(datesValid &&
+    (availabilityLoadingState || availabilityResultKey !== availabilityKey));
   const selectedRooms = rooms.filter((room) => Number(quantities[room.id]) > 0)
     .map((room) => ({ ...room, quantity: Number(quantities[room.id]) }));
+  const maximumFor = (room) => datesValid
+    ? Number(availabilityByRoom[room.id]?.available || 0)
+    : room.capacity;
   const changeQuantity = (id, quantity) => {
-    const next = Math.max(0, Number(quantity) || 0);
+    const room = rooms.find((item) => String(item.id) === String(id));
+    if (!room) return;
+    if (quantity === '') return;
+    const maximum = maximumFor(room);
+    const requested = Number(quantity);
+    if (!Number.isFinite(requested)) return;
+    const next = requested <= 0 ? 0 : Math.min(Math.max(1, Math.floor(requested)), maximum);
+    setQuantityMessage((current) => ({
+      ...current,
+      [id]: requested > maximum && maximum > 0 ? `Only ${maximum} rooms available` : '',
+    }));
     setQuantities((current) => ({ ...current, [id]: next }));
     if (next > 0) setLastSelectedId(id);
   };
@@ -31,6 +54,43 @@ export default function Rooms({ contact, roomImages }) {
       .then((list) => { setRooms(list); setStatus(list.length ? '' : 'No rooms listed yet.'); })
       .catch(() => setStatus('Rooms could not be loaded. Check that the server is running, then refresh.'));
   }, []);
+
+  useEffect(() => {
+    if (!datesValid || !rooms.length) {
+      setAvailabilityByRoom({});
+      setAvailabilityError('');
+      setAvailabilityLoadingState(false);
+      setAvailabilityResultKey('');
+      return;
+    }
+    let cancelled = false;
+    setAvailabilityByRoom({});
+    setAvailabilityLoadingState(true);
+    setAvailabilityResultKey('');
+    setAvailabilityError('');
+    Promise.all(rooms.map((room) => getAvailability(room.id, dates.from, dates.to)
+      .then((result) => [room.id, result])
+      .catch(() => [room.id, null])))
+      .then((rows) => {
+        if (cancelled) return;
+        const availability = Object.fromEntries(rows);
+        setAvailabilityByRoom(availability);
+        setAvailabilityResultKey(availabilityKey);
+        setAvailabilityError(rows.some(([, result]) => !result) ? 'Could not check availability.' : '');
+        setAvailabilityLoadingState(false);
+        setQuantities((current) => {
+          const next = { ...current };
+          for (const room of rooms) {
+            const available = availability[room.id]?.available;
+            if (Number(available) > 0 && Number(next[room.id]) > Number(available)) {
+              next[room.id] = Number(available);
+            }
+          }
+          return next;
+        });
+      });
+    return () => { cancelled = true; };
+  }, [rooms.map((room) => room.id).join(','), dates.from, dates.to, datesValid, availabilityKey]);
 
   return (
     <>
@@ -52,9 +112,16 @@ export default function Rooms({ contact, roomImages }) {
                   <div><small>From</small><strong>₹{room.price.toLocaleString('en-IN')} <em>/ night</em></strong></div>
                   <div className="room-quantity">
                     <span className="room-quantity-label">Rooms</span>
-                    <button type="button" disabled={!Number(quantities[room.id])} onClick={() => changeQuantity(room.id, Number(quantities[room.id]) - 1)}>−</button>
-                    <span className="room-quantity-value">{Number(quantities[room.id]) || 0}</span>
-                    <button type="button" onClick={() => changeQuantity(room.id, Number(quantities[room.id]) + 1)}>+</button>
+                    <button type="button" aria-label={`Decrease ${room.name} rooms`} disabled={availabilityLoading || maximumFor(room) < 1 || Number(quantities[room.id]) <= 1} onClick={() => changeQuantity(room.id, Number(quantities[room.id]) - 1)}>−</button>
+                    <span className="room-quantity-value">
+                      {Number(quantities[room.id]) > 0
+                        ? <input aria-label={`${room.name} room count`} type="number" min="1" max={maximumFor(room)} step="1" value={quantities[room.id]} disabled={availabilityLoading || maximumFor(room) < 1} onChange={(e) => changeQuantity(room.id, e.target.value)} />
+                        : 0}
+                    </span>
+                    <button type="button" aria-label={`Increase ${room.name} rooms`} disabled={availabilityLoading || maximumFor(room) < 1 || Number(quantities[room.id]) >= maximumFor(room)} onClick={() => changeQuantity(room.id, Number(quantities[room.id] || 0) + 1)}>+</button>
+                    {Number(quantities[room.id]) > 0 && <button type="button" onClick={() => changeQuantity(room.id, 0)}>Remove</button>}
+                    {datesValid && availabilityByRoom[room.id]?.available === 0 && <span className="room-sold-out">Sold out</span>}
+                    {quantityMessage[room.id] && <span className="room-quantity-message" role="status">{quantityMessage[room.id]}</span>}
                   </div>
                 </div>
               </div>
@@ -62,7 +129,16 @@ export default function Rooms({ contact, roomImages }) {
           ))}
         </section>
         <aside className="booking-panel">
-          {selectedRooms.length ? <Booking selectedRooms={selectedRooms} lastSelectedId={lastSelectedId} onQuantityChange={changeQuantity} /> : (
+          {selectedRooms.length ? <Booking
+            selectedRooms={selectedRooms}
+            lastSelectedId={lastSelectedId}
+            onQuantityChange={changeQuantity}
+            dates={dates}
+            onDatesChange={setDates}
+            availabilityByRoom={availabilityByRoom}
+            availabilityLoading={availabilityLoading}
+            availabilityError={availabilityError}
+          /> : (
             <div className="booking-empty">
               <span aria-hidden="true">✓</span>
               <p className="room-kicker">Simple booking</p>

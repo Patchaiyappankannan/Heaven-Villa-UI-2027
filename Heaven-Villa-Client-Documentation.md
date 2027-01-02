@@ -105,7 +105,9 @@ The quantity controls are:
 −   quantity   +
 ```
 
-The quantity starts at 0 for each room type.
+The quantity starts at 0 for each room type. Once selected, the card also shows
+a **Remove** button at every positive quantity. On narrow screens, the controls
+wrap below the room price so they remain usable on mobile.
 
 ### 3.5 Gallery
 
@@ -142,10 +144,17 @@ On the Rooms section:
 
 1. Find the required room card.
 2. Press `+` to add one room.
-3. Press `−` to reduce the quantity.
-4. Add other room types if a mixed booking is required.
+3. Type a room count in the quantity field, from 1 through the available count.
+4. Press `−` to reduce the quantity; it is disabled at 1.
+5. Press **Remove** to deselect the room at any selected quantity. This resets
+   its quantity to 0 and updates the booking total.
+6. Add other room types if a mixed booking is required.
 
 Each room type keeps its own quantity.
+These controls apply to all room types, including quantities set automatically
+when the guest count requires additional rooms. If a typed number is above the
+available count, it is reset to the maximum and the card displays
+`Only X rooms available`.
 
 Example:
 
@@ -235,7 +244,8 @@ When Adults decreases:
 
 - Quantities are not automatically reduced.
 - The customer's chosen mix remains unchanged.
-- The customer can manually reduce quantities using `−`.
+- The customer can manually reduce quantities using `−`, or deselect a room
+  using **Remove**.
 
 This prevents an automatic decrease from removing a room mix the customer chose.
 
@@ -345,22 +355,16 @@ After check-in and check-out dates are selected:
 
 ### 6.3 Room count
 
-The API uses SQL `ROOM_COUNT` as the configured quantity.
+The website reads SQL `ROOM_COUNT` through the room-list API. For selected
+dates, available rooms equal the configured count minus overlapping bookings;
+cancelled bookings do not consume availability. Availability is recalculated
+when the customer changes dates.
 
 For Whole Villa, `ROOM_COUNT` is the number of chargeable Villa units, not the number of physical rooms.
 
-Fallback values:
-
-| Room type | Fallback count |
-|---|---:|
-| Whole Villa | 1 |
-| Deluxe | 3 |
-| Classic | 2 |
-| Other | 1 |
-
-If database `ROOM_COUNT` is missing or invalid, fallback behavior may apply.
-
-Current live Whole Villa `ROOM_COUNT` is 20. This value came from a previous database change or direct/admin update; the exact source is not recorded in the current database audit trail.
+The admin-assigned count is the source of truth; missing or invalid database
+counts are not replaced with hardcoded website capacities. The API checks
+availability again before saving a booking.
 
 ### 6.4 Whole Villa availability
 

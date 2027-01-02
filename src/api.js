@@ -7,7 +7,12 @@ async function request(path, body) {
     body: JSON.stringify(body),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(text);
+  if (!res.ok) {
+    const message = res.headers.get('content-type')?.includes('application/json')
+      ? JSON.parse(text).error || text
+      : text;
+    throw new Error(message);
+  }
   return JSON.parse(text);
 }
 
@@ -34,7 +39,12 @@ export async function getAvailability(roomType, checkIn, checkOut) {
   const params = new URLSearchParams({ roomType: String(roomType), checkIn, checkOut });
   const res = await fetch(apiUrl('/availability?' + params.toString()));
   const text = await res.text();
-  if (!res.ok) throw new Error(text);
+  if (!res.ok) {
+    const message = res.headers.get('content-type')?.includes('application/json')
+      ? JSON.parse(text).error || text
+      : text;
+    throw new Error(message);
+  }
   return JSON.parse(text);
 }
 export const createOrder = (body) => request('/orders', body);

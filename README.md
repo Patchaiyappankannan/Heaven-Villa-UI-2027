@@ -215,7 +215,7 @@ The room image is selected from dynamic `content.images.rooms` by room ID, then 
 
 ### Booking flow
 
-Adding a room with the `+` control adds it to the booking mix. Each room card has its own `− / quantity / +` controls.
+Each room card has its own `− / quantity / +` controls and a numeric quantity field. Adding a room with `+` adds it to the booking mix. A selected room also shows **Remove** at every positive quantity; using it resets that room to 0 and removes it from the booking total. The `−` control is disabled at 1. On narrow screens, the room controls wrap below the price.
 
 The form:
 
@@ -250,7 +250,7 @@ Room behavior:
 - The backend recalculates required rooms, extra adults, nights, and total.
 - Whole Villa `ROOM_COUNT` is the number of chargeable Villa units.
 
-The UI uses the live availability count as the customer room-count maximum. The API uses the database `ROOM_COUNT` as the final room-count limit, with 1 Whole Villa / 3 Deluxe / 2 Classic as fallback values when `ROOM_COUNT` is missing.
+The UI reads each room type's configured `ROOM_COUNT` from `GET /roomlist`, then uses `GET /availability` for the selected dates to cap the customer quantity. Availability subtracts overlapping bookings, excluding cancelled bookings. If a typed quantity exceeds the available count, it is reset to the maximum and the UI displays `Only X rooms available`. The UI recalculates availability when dates change, and the API revalidates the request against the database before saving.
 
 The API remains the final authority for availability and booking validation.
 
