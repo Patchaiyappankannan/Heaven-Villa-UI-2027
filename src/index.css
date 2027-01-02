@@ -161,6 +161,9 @@ footer { background:linear-gradient(145deg,#4D4035,#4D4035); color:#fff; margin-
 .footer-links a:hover { color:#FBF7F0 !important; }
 .footer-links .footer-book { display:inline-block; margin-top:.35rem !important; padding:.65rem 1rem; color:#fff !important; background:var(--leaf); border-radius:6px; font-weight:700; }
 .footer-bottom { display:flex; justify-content:space-between; gap:1rem; max-width:76rem; margin:auto; padding:1.25rem; color:#D8C7B8; border-top:1px solid rgba(255,255,255,.12); font-size:.78rem; }
+.footer-bottom .developer-credit-link { display:inline-flex; align-items:center; gap:.3rem; margin:0 .2rem; padding:.22rem .55rem; color:#F3C65A; background:rgba(185,133,3,.12); border:1px solid rgba(185,133,3,.35); border-radius:99px; font-weight:700; line-height:1.2; text-decoration:none; white-space:nowrap; transition:background .2s ease,border-color .2s ease,color .2s ease,transform .2s ease; }
+.footer-bottom .developer-credit-link:hover { color:var(--night); background:var(--sun); border-color:var(--sun); transform:translateY(-1px); }
+.developer-credit-link svg { width:.75rem; height:.75rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 @media (max-width:45rem) {
   .nav-brand img { width:3.5rem; height:3.5rem; }
   .nav-brand-copy strong { font-size:1rem; }

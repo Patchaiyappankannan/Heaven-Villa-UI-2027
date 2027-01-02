@@ -234,7 +234,7 @@ export default function App() {
               </div>
             </div>
             <div className="footer-bottom">
-              <span>© {new Date().getFullYear()} Lé Heaven Inn. All rights reserved. Developed by Patchaiyappan Kannan.</span>
+              <span>© {new Date().getFullYear()} Lé Heaven Inn. All rights reserved. Developed by <a className="developer-credit-link" href="https://patchaiyappan-portfolio-vite.vercel.app/" target="_blank" rel="noopener noreferrer">Patchaiyappan Kannan<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg></a>.</span>
               <span>Lé Heaven Inn • Pondicherry</span>
             </div>
           </footer>
