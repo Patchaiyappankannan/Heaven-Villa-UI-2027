@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import * as defaults from './content';
 import { apiUrl } from './apiUrl';
+import Loader from './Loader.jsx';
 
 const TOKEN_KEY = 'adminToken';
 const tabs = ['Dashboard', 'Bookings', 'Rooms', 'Website content', 'Images'];
@@ -180,7 +181,7 @@ export default function Admin() {
     return () => { cancelled = true; };
   }, [tab, availabilityFrom, availabilityTo]);
 
-  if (!sessionChecked) return <div className="panel login">Loading...</div>;
+  if (!sessionChecked) return <Loader label="Checking admin session..." />;
   if (!token) return (
     <form className="panel login" onSubmit={login}>
       <img src="/logo.jpeg" alt="Lé Heaven Inn" />
@@ -202,7 +203,7 @@ export default function Admin() {
       <p role="alert">{message}</p>
     </form>
   );
-  if (!data) return <div className="panel login">Loading admin...</div>;
+  if (!data) return <Loader label="Loading admin..." />;
 
   const remove = (path) => <button type="button" onClick={async () => {
     const result = await Swal.fire({

@@ -7,6 +7,7 @@ import Gallery from './Gallery.jsx';
 import * as defaults from './content';
 import { useOffer } from './OfferContext.jsx';
 import { apiUrl } from './apiUrl';
+import Loader from './Loader.jsx';
 
 const menu = [['home', 'Home'], ['facilities', 'Facilities'], ['rooms', 'Rooms'], ['gallery', 'Gallery'], ['contact', 'Contact']];
 
@@ -52,17 +53,21 @@ export default function App() {
   }, [open]);
   const isAdmin = hash === '#admin' || location.pathname.startsWith('/admin');
   const [content, setContent] = useState(defaults);
+  const [initialContentLoading, setInitialContentLoading] = useState(true);
   const [active, setActive] = useState('home');
   useEffect(() => {
     if (isAdmin) return;
-    const loadContent = () => fetch(apiUrl('/content'))
+    const loadContent = (initial = false) => fetch(apiUrl('/content'))
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => c && setContent(c))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (initial) setInitialContentLoading(false);
+      });
     const syncContent = (e) => {
       if (e.key === 'websiteContentRevision') loadContent();
     };
-    loadContent();
+    loadContent(true);
     addEventListener('storage', syncContent);
     const watch = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActive(e.target.id)),
@@ -79,12 +84,14 @@ export default function App() {
       watch.disconnect();
       reveal.disconnect();
     };
-  }, [isAdmin]);
+  }, [isAdmin, initialContentLoading]);
   const { facilities, contact } = content;
   const displayImages = content.images || defaults.images;
   useEffect(() => {
     if (!isAdmin) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [isAdmin]);
+
+  if (initialContentLoading && !isAdmin) return <Loader label="Loading Lé Heaven Inn..." />;
 
   if (isAdmin) return <Admin />;
 
