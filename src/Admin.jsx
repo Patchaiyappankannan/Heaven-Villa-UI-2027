@@ -14,6 +14,54 @@ const tomorrowIso = () => {
   return d.toLocaleDateString('en-CA');
 };
 
+function RoomSettingsCard({ room, isNew = false, onSave, onDelete }) {
+  const [expanded, setExpanded] = useState(isNew);
+  const [extraAllowed, setExtraAllowed] = useState(Boolean(room?.EXTRA_ADULT_ALLOWED));
+  const name = room?.NAME || (room?._id === 1 ? 'Whole Villa' : room?._id === 2 ? 'Deluxe' : room?._id === 3 ? 'Classic' : 'New room');
+  const price = room?.COST ?? '';
+  const count = room?.ROOM_COUNT ?? 1;
+  const maxAdults = room?.MAX_ADULTS ?? (room?._id === 3 ? 3 : 4);
+  const extraCharge = room?.EXTRA_ADULT_CHARGE ?? 0;
+  const maxExtra = room?.MAX_EXTRA_ADULTS ?? 1;
+
+  return (
+    <form className="room-settings-card" onSubmit={(e) => {
+      onSave(e, room);
+      if (room) setExpanded(false);
+    }}>
+      <div className="room-settings-header">
+        <div>
+          <h3>{name}</h3>
+          <p>₹{Number(price || 0).toLocaleString('en-IN')} / night · {count} rooms · max {maxAdults} adults</p>
+        </div>
+        {!isNew && <button type="button" className="room-edit-button" onClick={() => setExpanded(!expanded)}>{expanded ? 'Close' : 'Edit'}</button>}
+      </div>
+      {(expanded || isNew) && (
+        <>
+          <div className="room-settings-grid">
+            <label>Name<input name="NAME" required defaultValue={room?.NAME || ''} /></label>
+            <label>Price per night<input name="COST" type="number" min="1" required defaultValue={price} /></label>
+            <label>Total rooms<input name="ROOM_COUNT" type="number" min="1" required defaultValue={count} /></label>
+            <label>Max adults per room<input name="MAX_ADULTS" type="number" min="1" required defaultValue={maxAdults} /></label>
+            <label className="offer-toggle">Extra adult allowed
+              <input name="EXTRA_ADULT_ALLOWED" type="checkbox" value="true" checked={extraAllowed} onChange={(e) => setExtraAllowed(e.target.checked)} />
+              <span className="offer-toggle-track"><span /></span>
+            </label>
+            {extraAllowed && <>
+              <label>Extra adult charge / night<input name="EXTRA_ADULT_CHARGE" type="number" min="1" required defaultValue={extraCharge} /></label>
+              <label>Max extra adults / room<input name="MAX_EXTRA_ADULTS" type="number" min="1" required defaultValue={maxExtra} /></label>
+            </>}
+          </div>
+          <div className="room-settings-actions">
+            <button>{isNew ? 'Add room' : 'Save changes'}</button>
+            {room && <button type="button" className="delete-room-button" onClick={() => onDelete(room)}>Delete</button>}
+          </div>
+        </>
+      )}
+    </form>
+  );
+}
+
 export default function Admin() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -32,6 +80,7 @@ export default function Admin() {
   const [availabilityTo, setAvailabilityTo] = useState(tomorrowIso);
   const [availabilityRows, setAvailabilityRows] = useState([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [addRoomOpen, setAddRoomOpen] = useState(false);
 
   async function call(path, method = 'GET', body) {
     const res = await fetch(apiUrl(path), {
@@ -218,14 +267,37 @@ export default function Admin() {
   const list = tab === 'Dashboard' ? upcoming
     : data.orders.filter((o) => `${o.CUS_NAME} ${o.CUS_MOB}`.toLowerCase().includes(search.toLowerCase()));
 
-  function saveRoom(e, room) {
+  function saveSettings(e, room) {
     e.preventDefault();
-    const form = e.target;
-    const changed = Object.fromEntries([...new FormData(form)].filter(([k, v]) => v !== String(room?.[k] ?? '')));
-    run(async () => {
-      await call(room ? `/admin/rooms/${room._id}` : '/admin/rooms', room ? 'PUT' : 'POST', changed);
-      if (!room) form.reset();
-    }, 'Room saved');
+    const form = new FormData(e.target);
+    const cost = Number(form.get('COST'));
+    const count = Number(form.get('ROOM_COUNT'));
+    const maxAdults = Number(form.get('MAX_ADULTS'));
+    const extraCharge = Number(form.get('EXTRA_ADULT_CHARGE'));
+    const maxExtra = Number(form.get('MAX_EXTRA_ADULTS'));
+    const extraAllowed = form.get('EXTRA_ADULT_ALLOWED') === 'true';
+    const name = String(form.get('NAME') || '').trim();
+    if (!name || ![cost, count, maxAdults, maxExtra].every((value) => Number.isFinite(value) && value > 0) ||
+      !Number.isInteger(count) || !Number.isInteger(maxAdults) || !Number.isInteger(maxExtra) ||
+      extraCharge < 0 || (extraAllowed && extraCharge <= 0)) {
+      Swal.fire({ icon: 'error', title: 'Invalid settings', text: 'Use positive whole numbers. Extra adult charge must be positive when enabled.' });
+      return;
+    }
+    run(() => call(room ? `/admin/rooms/${room._id}` : '/admin/rooms', room ? 'PUT' : 'POST', {
+      NAME: name, COST: cost, ROOM_COUNT: count, MAX_ADULTS: maxAdults,
+      EXTRA_ADULT_ALLOWED: extraAllowed, EXTRA_ADULT_CHARGE: extraCharge,
+      MAX_EXTRA_ADULTS: maxExtra,
+    }).then(() => {
+      if (!room) setAddRoomOpen(false);
+    }), room ? 'Room settings saved' : 'Room added');
+  }
+  async function deleteRoom(room) {
+    const result = await Swal.fire({
+      icon: 'warning', title: `Delete ${room.NAME || 'this room'}?`,
+      text: 'This action cannot be undone.', showCancelButton: true,
+      confirmButtonText: 'Yes, delete', cancelButtonText: 'Keep',
+    });
+    if (result.isConfirmed) run(() => call('/admin/rooms/' + room._id, 'DELETE'), 'Room deleted');
   }
   const saveContent = (e) => {
     e.preventDefault();
@@ -320,18 +392,6 @@ export default function Admin() {
             {!list.length && <p>No bookings found.</p>}
           </div>
         )}
-        {tab === 'Rooms' && [...data.rooms, null].map((room) => (
-          <form key={room ? JSON.stringify(room) : 'new'} className="panel grid room-editor" onSubmit={(e) => saveRoom(e, room)}>
-            <h3>{room ? `Room ${room._id}` : 'Add a room'}</h3>
-            {data.columns.map((c) => {
-              const isCount = c === 'ROOM_COUNT';
-              const value = room ? (room[c] ?? '') : (isCount ? '1' : '');
-              return <label key={c}>{c}<input name={c} type={isCount || c === 'COST' ? 'number' : 'text'}
-                min={isCount || c === 'COST' ? 1 : undefined} defaultValue={value} /></label>;
-            })}
-            <div><button>{room ? 'Save changes' : 'Add room'}</button> {room && remove('/admin/rooms/' + room._id)}</div>
-          </form>
-        ))}
         {tab === 'Rooms' && (
           <div className="panel">
             <h3>Room availability</h3>
@@ -352,6 +412,14 @@ export default function Admin() {
                 </table>
               </div>
             )}
+            {tab === 'Rooms' && (
+              <div className="room-page-actions">
+                <button type="button" onClick={() => setAddRoomOpen(!addRoomOpen)}>{addRoomOpen ? 'Close' : 'Add room'}</button>
+              </div>
+            )}
+            {tab === 'Rooms' && addRoomOpen && <RoomSettingsCard isNew onSave={saveSettings} onDelete={deleteRoom} />}
+            {tab === 'Rooms' && data.rooms.map((room) =>
+              <RoomSettingsCard key={room._id} room={room} onSave={saveSettings} onDelete={deleteRoom} />)}
           </div>
         )}
         {tab === 'Website content' && (

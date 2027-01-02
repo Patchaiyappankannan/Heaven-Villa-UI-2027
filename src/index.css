@@ -256,6 +256,18 @@ nav ul a:not(.cta):hover, nav ul a.on { color:var(--leaf); border-color:var(--su
 .shell main.admin .stats .panel { min-height:7.5rem; }
 .admin-menu-toggle,.admin-menu-overlay { display:none; }
 .shell main.admin .availability-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:30rem; }
+.room-page-actions { display:flex; justify-content:flex-end; }
+.room-settings-card { padding:1.25rem; background:#fff; border:1px solid #E8DCCF; border-radius:12px; box-shadow:0 .45rem 1.2rem rgba(77,64,53,.06); }
+.room-settings-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.room-settings-header h3 { margin:0; color:var(--leaf); font-family:Marcellus,serif; font-size:1.35rem; font-weight:400; }
+.room-settings-header p { margin:.35rem 0 0; color:#6B5B50; }
+.room-edit-button { padding:.55rem .9rem; background:#F8EFE6; color:var(--leaf); border:1px solid #E8DCCF; }
+.room-settings-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.85rem 1rem; margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid #E8DCCF; }
+.room-settings-grid label { min-width:0; }
+.room-settings-grid input,.room-settings-grid select { min-width:0; }
+.room-settings-actions { display:flex; justify-content:flex-end; gap:.65rem; margin-top:1.25rem; }
+.delete-room-button { background:#B42318; }
+.room-settings-grid .offer-toggle { align-self:end; min-height:3.15rem; }
 .image-upload-card { grid-template-columns:1fr 1fr; gap:1.25rem; padding:1.5rem; background:#fff; border:1px solid #E8DCCF; box-shadow:0 .65rem 1.8rem rgba(77,64,53,.08); }
 .image-upload-heading { grid-column:1/-1; padding-bottom:.75rem; border-bottom:1px solid #E8DCCF; }
 .image-upload-heading p { margin:0 0 .25rem; color:var(--leaf); font-size:.72rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
@@ -289,6 +301,7 @@ textarea { font:inherit; padding:.5rem; border:1px solid #C9B39E; border-radius:
   .shell main.admin form.panel.grid { grid-template-columns:1fr; }
   .shell main.admin form.panel.grid > * { grid-column:1; }
   .shell main.admin form.room-editor { grid-template-columns:1fr; }
+  .room-settings-grid { grid-template-columns:1fr; }
   .shell main.admin .stats { grid-template-columns:1fr 1fr; }
   .shell main.admin .availability-grid { grid-template-columns:1fr; }
   .image-upload-card { grid-template-columns:1fr; }

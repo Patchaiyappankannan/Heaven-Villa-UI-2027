@@ -14,11 +14,28 @@ export default function Booking({ selectedRooms, lastSelectedId, onQuantityChang
   const [availabilityError, setAvailabilityError] = useState('');
 
   const nights = f.from && f.to ? Math.round((new Date(f.to) - new Date(f.from)) / 86400000) : 0;
-  const totalCapacity = selectedRooms.reduce((sum, room) => {
-    const maxAdults = Number(room.id) === 2 ? 4 : Number(room.id) === 3 ? 3 : 4;
-    return sum + room.quantity * maxAdults;
-  }, 0);
-  const total = selectedRooms.reduce((sum, room) => sum + room.quantity * room.price, 0) * Math.max(nights, 0);
+  const maxAdultsFor = (room) => Number(room.maxAdults || (Number(room.id) === 2 ? 4 : Number(room.id) === 3 ? 3 : 4));
+  const maxExtraFor = (room) => room.extraAllowed ? Number(room.maxExtra || 1) : 0;
+  const totalCapacity = selectedRooms.reduce((sum, room) =>
+    sum + room.quantity * (maxAdultsFor(room) + maxExtraFor(room)), 0);
+  const adults = Number(f.adults) || 0;
+  let adultsLeft = adults;
+  const extraByRoom = {};
+  selectedRooms.forEach((room) => {
+    const standard = room.quantity * maxAdultsFor(room);
+    const allocated = Math.min(adultsLeft, standard);
+    adultsLeft -= allocated;
+    extraByRoom[room.id] = 0;
+  });
+  selectedRooms.forEach((room) => {
+    if (!room.extraAllowed) return;
+    const extra = Math.min(adultsLeft, room.quantity * maxExtraFor(room));
+    adultsLeft -= extra;
+    extraByRoom[room.id] = extra;
+  });
+  const extraAdults = Object.values(extraByRoom).reduce((sum, value) => sum + value, 0);
+  const total = selectedRooms.reduce((sum, room) =>
+    sum + (room.quantity * room.price + extraByRoom[room.id] * room.extraCharge) * Math.max(nights, 0), 0);
   const roomCount = selectedRooms.reduce((sum, room) => sum + room.quantity, 0);
   const datesValid = f.from && f.to && nights >= 1;
   const [availabilityByRoom, setAvailabilityByRoom] = useState({});
@@ -51,15 +68,15 @@ export default function Booking({ selectedRooms, lastSelectedId, onQuantityChang
   }, [roomCount]);
 
   useEffect(() => {
-    const adults = Number(f.adults);
-    if (!Number.isInteger(adults) || adults < 1 || !selectedRooms.length) return;
-    if (totalCapacity >= adults) return;
+    const adultCount = Number(f.adults);
+    if (!Number.isInteger(adultCount) || adultCount < 1 || !selectedRooms.length) return;
+    if (totalCapacity >= adultCount) return;
     const targetId = lastSelectedId && selectedRooms.some((room) => String(room.id) === String(lastSelectedId))
       ? lastSelectedId
       : selectedRooms[selectedRooms.length - 1].id;
     const target = selectedRooms.find((room) => String(room.id) === String(targetId));
-    const maxAdults = Number(target.id) === 2 ? 4 : Number(target.id) === 3 ? 3 : 4;
-    const needed = Math.ceil((adults - totalCapacity) / maxAdults);
+    const perRoom = maxAdultsFor(target) + maxExtraFor(target);
+    const needed = Math.ceil((adultCount - totalCapacity) / perRoom);
     onQuantityChange(target.id, target.quantity + needed);
   }, [f.adults, selectedRooms, totalCapacity, lastSelectedId, onQuantityChange]);
 
@@ -92,7 +109,6 @@ export default function Booking({ selectedRooms, lastSelectedId, onQuantityChang
         CUS_NAME: f.name, CUS_EMAIL: f.email, CUS_MOB: f.mobile,
         CUS_FROMDATE: dmy(f.from), CUS_TODATE: dmy(f.to),
         CUS_NOOFADULT: Number(f.adults), CUS_NOOFCHILDREN: Number(f.children),
-        CUS_TOTALAMT: total,
         CREATED_DATE: dmy(today), CUS_PAYMENTID: 'PAY_AT_HOTEL', CUS_NOOFDAYS: nights,
         items: selectedRooms.map((room) => ({ CUS_ROOMTYPE: room.id, CUS_NOOFROOMS: room.quantity })),
       });
@@ -129,6 +145,10 @@ export default function Booking({ selectedRooms, lastSelectedId, onQuantityChang
       {field('children', 'Children', { type: 'number', min: 0 })}
       <div className="booking-limits">
         <p><strong>Room capacity</strong>: {totalCapacity} adults across selected rooms.</p>
+        {selectedRooms.length === 1 && <p><strong>Rooms needed</strong>: {Math.ceil(adults / (maxAdultsFor(selectedRooms[0]) + maxExtraFor(selectedRooms[0])))}.</p>}
+        {extraAdults > 0 && <p><strong>Extra adults</strong>: {extraAdults}.</p>}
+        {selectedRooms.filter((room) => room.extraAllowed).map((room) =>
+          <p key={'charge-' + room.id}><strong>{room.name} extra adult charge</strong>: ₹{room.extraCharge} / night (max {room.maxExtra} extra adults / room).</p>)}
       </div>
       <div className="upi-payment">
         <p><strong>UPI payment details</strong></p>

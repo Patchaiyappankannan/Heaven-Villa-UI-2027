@@ -23,6 +23,10 @@ export async function getRooms() {
     about: pick(r, ['ROOM_DESC', 'DESCRIPTION', 'description']) ?? '',
     image: pick(r, ['ROOM_IMAGE', 'IMAGE', 'image']),
     capacity: Number(pick(r, ['ROOM_COUNT', 'ROOMCOUNT', 'room_count']) ?? 0),
+    maxAdults: Number(r.MAX_ADULTS ?? 4),
+    extraAllowed: r.EXTRA_ADULT_ALLOWED === true || Number(r.EXTRA_ADULT_ALLOWED) === 1,
+    extraCharge: Number(r.EXTRA_ADULT_CHARGE ?? 0),
+    maxExtra: Number(r.MAX_EXTRA_ADULTS ?? 1),
   }));
 }
 export const checkAvailability = (body) => request('/check-availability', body);
