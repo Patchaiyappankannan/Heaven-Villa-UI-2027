@@ -241,9 +241,14 @@ The form:
 
 Room behavior:
 
-- Room type 2: Deluxe, maximum 4 adults per room.
-- Room type 3: Classic, maximum 3 adults per room.
-- Any other room type, including the currently configured room type 1: maximum 4 adults per room.
+- Room settings come from `roomslist`: price, total rooms, max adults, extra-adult toggle, charge, and max extra adults.
+- Whole Villa defaults to 4 standard adults.
+- Deluxe defaults to 4 standard adults.
+- Classic defaults to 3 standard adults.
+- Extra adults are OFF by default.
+- Customer required rooms and extra adults update from the current room settings.
+- The backend recalculates required rooms, extra adults, nights, and total.
+- Whole Villa `ROOM_COUNT` is the number of chargeable Villa units.
 
 The UI uses the live availability count as the customer room-count maximum. The API uses the database `ROOM_COUNT` as the final room-count limit, with 1 Whole Villa / 3 Deluxe / 2 Classic as fallback values when `ROOM_COUNT` is missing.
 
@@ -413,26 +418,36 @@ Session storage means the token does not persist after the browser tab/session c
 
 #### Dashboard
 
-- All bookings count.
-- Upcoming bookings count.
+- All bookings count from `/admin/dashboard-stats`.
+- Upcoming count.
 - Check-ins today.
 - Total booked value.
-- Upcoming booking table.
+- Upcoming booking table with backend pagination.
+- 5 rows per page.
+- Showing `1–5 of N`, Previous/page numbers/Next.
+- Delete confirmation.
+- Last-row deletion moves to previous page.
 
 #### Bookings
 
-- Search by guest name or mobile.
-- View guest, mobile, room, dates, and total.
-- Delete a booking.
+- Search by guest name or mobile across all bookings.
+- Search resets to page 1.
+- Backend pagination with 5 rows per page.
+- View guest, mobile, room type/name, room count, dates, and total.
+- Delete confirmation.
+- Last-row deletion moves to previous page.
 
 #### Rooms
 
-- Add a room.
-- Edit room table fields.
-- Delete a room.
-- View availability for room types 1, 2, and 3 across a date range.
-
-Room fields are dynamic and come from the API’s `roomslist` table schema. The UI uses `data.columns` and `data.rooms` returned by `GET /admin/rooms`.
+- Availability is shown at the top.
+- One collapsible card per room type.
+- Header shows name, price/night, total rooms, and max adults.
+- Edit expands readable fields.
+- Name, price/night, total rooms, max adults, extra-adult toggle.
+- Extra charge/max extra adults appear only when extra adults are on.
+- Add room opens the same form.
+- Delete is a secondary red button with confirmation.
+- One Save button per card.
 
 #### Website content
 
@@ -462,6 +477,7 @@ The offer image upload is published immediately through `PUT /admin/content`. Ot
 ```text
 POST   /admin/login
 GET    /admin/orders
+GET    /admin/dashboard-stats
 DELETE /admin/orders/:id
 GET    /admin/rooms
 POST   /admin/rooms

@@ -313,7 +313,7 @@ The mixed booking sends each room type and quantity in an `items` array:
 
 The API creates one database booking row per item.
 
-### 5.4 Whole Villa current limitation
+### 5.4 Whole Villa and individual room booking
 
 The current backend rejects mixing Whole Villa (room type 1) with individual room types such as Deluxe or Classic.
 
@@ -322,8 +322,6 @@ Current rule:
 - Whole Villa can be booked alone.
 - Individual room types can be mixed with each other.
 - Whole Villa cannot currently be mixed with Deluxe/Classic in one booking.
-
-This limitation should be considered when a customer requests a Whole Villa plus additional rooms.
 
 ---
 
@@ -347,7 +345,9 @@ After check-in and check-out dates are selected:
 
 ### 6.3 Room count
 
-The API uses SQL `ROOM_COUNT` as the physical room quantity.
+The API uses SQL `ROOM_COUNT` as the configured quantity.
+
+For Whole Villa, `ROOM_COUNT` is the number of chargeable Villa units, not the number of physical rooms.
 
 Fallback values:
 
@@ -360,13 +360,18 @@ Fallback values:
 
 If database `ROOM_COUNT` is missing or invalid, fallback behavior may apply.
 
+Current live Whole Villa `ROOM_COUNT` is 20. This value came from a previous database change or direct/admin update; the exact source is not recorded in the current database audit trail.
+
 ### 6.4 Whole Villa availability
 
 For availability:
 
 - Any individual room booking blocks the Whole Villa.
-- A Whole Villa booking blocks individual room availability.
-- This prevents a villa and individual rooms from being booked at the same time.
+- A Whole Villa booking blocks all individual room availability.
+- A Villa booking makes Villa availability 0.
+- Classic/Deluxe booking makes Villa availability 0.
+- A Whole Villa booking makes Classic/Deluxe availability 0.
+- A Villa booking even for 1 chargeable unit blocks the whole property for those dates.
 
 ---
 
@@ -457,14 +462,22 @@ Dashboard shows:
 - Upcoming bookings count
 - Check-ins today
 - Total booked value
-- Upcoming booking table
+- Upcoming booking table with backend pagination
+- 5 rows per page
+- Showing `1–5 of N`
+- Previous, page numbers, and Next
+- Previous/Next disabled at the ends
+- Delete confirmation
+- Last-row deletion moves to previous page
 
 ### 8.3 Bookings
 
 Staff can:
 
-- Search bookings by guest name or mobile.
-- View guest, mobile, room type, dates, and total.
+- Search bookings by guest name or mobile across all bookings.
+- Search resets to page 1.
+- View 5 rows per page with backend pagination.
+- View guest, mobile, room type name, room count, dates, and total.
 - Delete a booking.
 
 Deletion is permanent.
@@ -473,18 +486,23 @@ Deletion is permanent.
 
 Staff can:
 
-- Add a room.
-- Edit room fields.
-- Delete a room.
-- View room availability for date ranges.
+- View room availability at the top.
+- Add a room from the top Add room button.
+- Use one collapsible card per room type.
+- Edit a card with the Edit button.
+- Save one merged pricing/occupancy form per card.
+- Delete from a secondary red button with confirmation.
+- View availability for date ranges.
 
-Room fields are dynamic and come from the SQL `roomslist` table.
+The card header shows room name, price/night, total rooms, and max adults.
 
 Important:
 
-- `ROOM_COUNT` controls physical room quantity.
+- `ROOM_COUNT` controls configured quantity. For Whole Villa, it is chargeable units.
 - Changing `ROOM_COUNT` below existing upcoming bookings is blocked.
-- Room prices are read from SQL and used by the API.
+- Price, max adults, extra-adult toggle, extra charge, and max extra adults are read from SQL.
+- Extra charge and max extra adults appear only when extra adults are on.
+- The API recalculates required rooms, extra adults, nights, and total.
 
 ### 8.5 Website content
 
@@ -618,12 +636,14 @@ The backend API is responsible for:
 
 - Availability calculation
 - Booking validation
-- Database room price
+- Database room price and occupancy settings
 - Room count limits
+- Required-room calculation
+- Extra-adult calculation
 - Guest capacity
 - Booking creation
 - Mixed-room booking rows
-- SQL application lock
+- SQL transaction and application lock
 - Admin login/JWT
 - Admin authorization
 - Website content
@@ -795,12 +815,12 @@ Check:
 ## 14. Current limitations
 
 1. **Whole Villa mixed booking**
-   - Whole Villa (room type 1) cannot currently be mixed with Deluxe/Classic in one booking.
+   - Whole Villa (room type 1) cannot be mixed with Deluxe/Classic in one booking.
 
 2. **Mixed-room database transaction**
    - Mixed booking creates one row per room type.
-   - The API does not currently wrap all rows in a transaction.
-   - A partial booking could remain if insertion fails after one row succeeds.
+   - The API wraps all rows in a SQL transaction.
+   - Failure rolls back the transaction.
 
 3. **Users table**
    - `users` table exists, but current login uses environment variables.
@@ -828,6 +848,8 @@ Before final handover:
 
 - Confirm SQL database credentials.
 - Confirm `ROOM_COUNT` values.
+- Confirm Whole Villa `ROOM_COUNT` is the number of chargeable units.
+- Confirm max adults, extra-adult toggle, extra charge, and max extra adults.
 - Confirm room prices.
 - Confirm room type IDs:
   - 1: Whole Villa
@@ -862,7 +884,7 @@ Before final handover:
 
 - **API**: Backend HTTP service that communicates with SQL and frontend.
 - **JWT**: Login token used for admin authorization.
-- **ROOM_COUNT**: Physical quantity available for a room type.
+- **ROOM_COUNT**: Configured quantity available for a room type. For Whole Villa, chargeable units.
 - **Mixed booking**: One booking containing more than one room type.
 - **Items**: API array containing each room type and quantity.
 - **Availability**: Number of rooms still available for selected dates.
@@ -891,4 +913,4 @@ The current system supports:
 - Website content/image management.
 - Special offers.
 
-The client should confirm the current Whole Villa mixed-booking limitation and mixed-room transaction limitation before final production launch.
+The client should confirm the Whole Villa mixed-booking limitation before final production launch.
