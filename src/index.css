@@ -227,9 +227,12 @@ nav ul a:not(.cta):hover, nav ul a.on { color:var(--leaf); border-color:var(--su
 .admin-menu-actions { display:grid; gap:.35rem; margin-top:auto; padding-top:.75rem; border-top:1px solid #E8DCCF; }
 .admin-menu-actions a,.admin-menu-actions button { display:flex; align-items:center; gap:.65rem; }
 .admin-menu-actions a span,.admin-menu-actions button span { width:1.35rem; text-align:center; font-size:1.1rem; }
-.side button { background:none; color:var(--ink); text-align:left; padding:.75rem 1rem; border-radius:8px; }
+.side > button { display:flex; align-items:center; gap:.65rem; width:100%; white-space:nowrap; }
+.side button { background:none; color:var(--ink); text-align:left; padding:.75rem 1rem; border-radius:8px; white-space:nowrap; }
 .side button.on { background:var(--leaf); color:#fff; }
-.side a { color:var(--ink); padding:.75rem 1rem; border-radius:8px; }
+.side a { color:var(--ink); padding:.75rem 1rem; border-radius:8px; white-space:nowrap; }
+.side > button > span:last-child { flex:0 0 auto; white-space:nowrap; }
+.side .admin-menu-actions a,.side .admin-menu-actions button { white-space:nowrap; }
 .side button:hover,.side a:hover { background:#E8DCCF; }
 .shell main.admin { display:flex; flex-direction:column; width:100%; max-width:92rem; margin:0 auto; padding:2rem; min-width:0; overflow-x:clip; }
 .shell main.admin > h2 { margin:.25rem 0 .5rem; }
