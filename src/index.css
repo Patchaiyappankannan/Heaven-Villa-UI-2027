@@ -267,6 +267,13 @@ nav ul a:not(.cta):hover, nav ul a.on { color:var(--leaf); border-color:var(--su
 .room-settings-grid input,.room-settings-grid select { min-width:0; }
 .room-settings-actions { display:flex; justify-content:flex-end; gap:.65rem; margin-top:1.25rem; }
 .delete-room-button { background:#B42318; }
+.booking-delete-button { padding:.45rem .7rem; background:#B42318; font-size:.78rem; }
+.booking-pagination { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.85rem 0; }
+.booking-pagination p { margin:0; color:#6B5B50; font-size:.82rem; }
+.booking-pagination > div { display:flex; flex-wrap:wrap; gap:.35rem; }
+.booking-pagination button { padding:.5rem .75rem; background:#F8EFE6; color:var(--leaf); border:1px solid #E8DCCF; }
+.booking-pagination button.on { background:var(--leaf); color:#fff; }
+.booking-pagination button:disabled { opacity:.45; cursor:not-allowed; }
 .room-settings-grid .offer-toggle { align-self:end; min-height:3.15rem; }
 .image-upload-card { grid-template-columns:1fr 1fr; gap:1.25rem; padding:1.5rem; background:#fff; border:1px solid #E8DCCF; box-shadow:0 .65rem 1.8rem rgba(77,64,53,.08); }
 .image-upload-heading { grid-column:1/-1; padding-bottom:.75rem; border-bottom:1px solid #E8DCCF; }
@@ -302,6 +309,13 @@ textarea { font:inherit; padding:.5rem; border:1px solid #C9B39E; border-radius:
   .shell main.admin form.panel.grid > * { grid-column:1; }
   .shell main.admin form.room-editor { grid-template-columns:1fr; }
   .room-settings-grid { grid-template-columns:1fr; }
+  .booking-pagination { flex-direction:column; align-items:stretch; }
+  .booking-pagination > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:.35rem; }
+  .booking-pagination > div button { min-width:0; padding:.5rem .35rem; overflow:hidden; text-overflow:ellipsis; }
+  .booking-pagination > div button:first-child { grid-column:1; }
+  .booking-pagination > div button:last-child { grid-column:3; }
+  .booking-pagination > div button.on { grid-column:2; grid-row:1; }
+  .booking-pagination > div button:not(:first-child):not(:last-child):not(.on) { grid-column:auto; }
   .shell main.admin .stats { grid-template-columns:1fr 1fr; }
   .shell main.admin .availability-grid { grid-template-columns:1fr; }
   .image-upload-card { grid-template-columns:1fr; }

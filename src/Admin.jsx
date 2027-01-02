@@ -16,7 +16,9 @@ const tomorrowIso = () => {
 
 function RoomSettingsCard({ room, isNew = false, onSave, onDelete }) {
   const [expanded, setExpanded] = useState(isNew);
-  const [extraAllowed, setExtraAllowed] = useState(Boolean(room?.EXTRA_ADULT_ALLOWED));
+  const [extraAllowed, setExtraAllowed] = useState(
+    room?.EXTRA_ADULT_ALLOWED === true || Number(room?.EXTRA_ADULT_ALLOWED) === 1,
+  );
   const name = room?.NAME || (room?._id === 1 ? 'Whole Villa' : room?._id === 2 ? 'Deluxe' : room?._id === 3 ? 'Classic' : 'New room');
   const price = room?.COST ?? '';
   const count = room?.ROOM_COUNT ?? 1;
@@ -25,9 +27,9 @@ function RoomSettingsCard({ room, isNew = false, onSave, onDelete }) {
   const maxExtra = room?.MAX_EXTRA_ADULTS ?? 1;
 
   return (
-    <form className="room-settings-card" onSubmit={(e) => {
-      onSave(e, room);
-      if (room) setExpanded(false);
+    <form className="room-settings-card" onSubmit={async (e) => {
+      const saved = await onSave(e, room);
+      if (saved && room) setExpanded(false);
     }}>
       <div className="room-settings-header">
         <div>
@@ -81,11 +83,19 @@ export default function Admin() {
   const [availabilityRows, setAvailabilityRows] = useState([]);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [addRoomOpen, setAddRoomOpen] = useState(false);
+  const [bookingPage, setBookingPage] = useState(1);
+  const [bookingRows, setBookingRows] = useState([]);
+  const [bookingTotal, setBookingTotal] = useState(0);
+  const [bookingLoading, setBookingLoading] = useState(false);
+  const [dashboardPage, setDashboardPage] = useState(1);
+  const [dashboardRows, setDashboardRows] = useState([]);
+  const [dashboardTotal, setDashboardTotal] = useState(0);
+  const [dashboardStats, setDashboardStats] = useState({ allBookings: 0, upcoming: 0, checkInToday: 0, bookedValue: 0 });
 
-  async function call(path, method = 'GET', body) {
+  async function call(path, method = 'GET', body, authToken = token) {
     const res = await fetch(apiUrl(path), {
       method,
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
       body: body && JSON.stringify(body),
     });
     const json = await res.json();
@@ -127,17 +137,56 @@ export default function Admin() {
     setUploadFile(null);
     setMessage('Image uploaded. Save website to publish.');
   }
-  async function load() {
-    const [orders, rooms, content] = await Promise.all([call('/admin/orders'), call('/admin/rooms'), call('/content')]);
+  async function load(authToken = token) {
+    const [stats, rooms, content] = await Promise.all([
+      call('/admin/dashboard-stats', 'GET', undefined, authToken),
+      call('/admin/rooms', 'GET', undefined, authToken),
+      call('/content', 'GET', undefined, authToken),
+    ]);
+    setDashboardStats(stats);
     const c = content || defaults;
     const contact = { ...defaults.contact, ...(c.contact || {}) };
     setData({
-      orders, ...rooms, contact,
+      orders: [], ...rooms, contact,
       facilities: c.facilities.map((f) => f.join(' | ')).join('\n'),
       images: c.images || defaults.images,
       heroImages: c.heroImages || c.images?.hero || defaults.heroImages,
       offer: c.offer || {},
     });
+  }
+  async function loadDashboardPage(authToken = token) {
+    const params = new URLSearchParams({
+      page: String(dashboardPage),
+      limit: '5',
+      upcoming: 'true',
+    });
+    const result = await call('/admin/orders?' + params.toString(), 'GET', undefined, authToken);
+    const rows = Array.isArray(result) ? result : (result.orders || []);
+    setDashboardRows(rows);
+    setDashboardTotal(Array.isArray(result) ? rows.length : Number(result.totalCount || 0));
+  }
+  async function loadBookings(authToken = token) {
+    setBookingLoading(true);
+    try {
+      const params = new URLSearchParams({
+        page: String(bookingPage),
+        limit: '5',
+        search,
+      });
+      const result = await call('/admin/orders?' + params.toString(), 'GET', undefined, authToken);
+      const rows = Array.isArray(result) ? result : (result.orders || []);
+      setBookingRows(rows);
+      setBookingTotal(Array.isArray(result) ? rows.length : Number(result.totalCount || 0));
+    } catch (e) {
+      if (e.status === 401) {
+        await Swal.fire({ icon: 'error', title: 'Session expired', text: 'Please log in again.' });
+        logout();
+      } else {
+        await Swal.fire({ icon: 'error', title: 'Could not load bookings', text: e.message });
+      }
+    } finally {
+      setBookingLoading(false);
+    }
   }
   async function deleteHeroImage(src, index) {
     const match = src.match(/\/uploads\/([^/?]+)/);
@@ -164,6 +213,7 @@ export default function Admin() {
       await load();
       setConfirm('');
       if (done) await Swal.fire({ icon: 'success', title: done, timer: 1800, showConfirmButton: false });
+      return true;
     }
     catch (e) {
       if (e.status === 401) {
@@ -172,6 +222,7 @@ export default function Admin() {
       } else {
         await Swal.fire({ icon: 'error', title: 'Error', text: e.message });
       }
+      return false;
     }
   };
   const logout = () => {
@@ -192,6 +243,7 @@ export default function Admin() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
       sessionStorage.setItem(TOKEN_KEY, json.token);
+      await load(json.token);
       setToken(json.token);
       setUsername('');
       setPassword('');
@@ -207,13 +259,21 @@ export default function Admin() {
   }, []);
   useEffect(() => {
     if (!token) return;
-    load().catch(async (e) => {
+    load(token).catch(async (e) => {
       if (e.status === 401) {
         await Swal.fire({ icon: 'error', title: 'Session expired', text: 'Please log in again.' });
         logout();
       } else await Swal.fire({ icon: 'error', title: 'Error', text: e.message });
     });
   }, [token]);
+  useEffect(() => {
+    if (tab !== 'Dashboard' || !token) return;
+    loadDashboardPage(token);
+  }, [tab, dashboardPage, token]);
+  useEffect(() => {
+    if (tab !== 'Bookings' || !token) return;
+    loadBookings(token);
+  }, [tab, bookingPage, search, token]);
   useEffect(() => {
     if (tab !== 'Rooms' || !availabilityFrom || !availabilityTo || availabilityTo <= availabilityFrom) {
       setAvailabilityRows([]);
@@ -263,19 +323,25 @@ export default function Admin() {
   }}>Delete</button>;
 
   const today = new Date().toLocaleDateString('en-CA');
-  const upcoming = data.orders.filter((o) => iso(o.CUS_FROMDATE) >= today);
-  const list = tab === 'Dashboard' ? upcoming
-    : data.orders.filter((o) => `${o.CUS_NAME} ${o.CUS_MOB}`.toLowerCase().includes(search.toLowerCase()));
+  const dashboardPageCount = Math.max(1, Math.ceil(dashboardTotal / 5));
+  const dashboardStart = dashboardTotal ? (dashboardPage - 1) * 5 + 1 : 0;
+  const dashboardEnd = Math.min(dashboardPage * 5, dashboardTotal);
+  const list = tab === 'Dashboard' ? dashboardRows : bookingRows;
+  const bookingPageCount = Math.ceil(bookingTotal / 5);
+  const bookingStart = bookingTotal ? (bookingPage - 1) * 5 + 1 : 0;
+  const bookingEnd = Math.min(bookingPage * 5, bookingTotal);
 
-  function saveSettings(e, room) {
+  async function saveSettings(e, room) {
     e.preventDefault();
     const form = new FormData(e.target);
     const cost = Number(form.get('COST'));
     const count = Number(form.get('ROOM_COUNT'));
     const maxAdults = Number(form.get('MAX_ADULTS'));
-    const extraCharge = Number(form.get('EXTRA_ADULT_CHARGE'));
-    const maxExtra = Number(form.get('MAX_EXTRA_ADULTS'));
     const extraAllowed = form.get('EXTRA_ADULT_ALLOWED') === 'true';
+    const extraCharge = extraAllowed ? Number(form.get('EXTRA_ADULT_CHARGE')) : 0;
+    const maxExtra = extraAllowed
+      ? Number(form.get('MAX_EXTRA_ADULTS'))
+      : Number(room?.MAX_EXTRA_ADULTS ?? 1);
     const name = String(form.get('NAME') || '').trim();
     if (!name || ![cost, count, maxAdults, maxExtra].every((value) => Number.isFinite(value) && value > 0) ||
       !Number.isInteger(count) || !Number.isInteger(maxAdults) || !Number.isInteger(maxExtra) ||
@@ -283,7 +349,7 @@ export default function Admin() {
       Swal.fire({ icon: 'error', title: 'Invalid settings', text: 'Use positive whole numbers. Extra adult charge must be positive when enabled.' });
       return;
     }
-    run(() => call(room ? `/admin/rooms/${room._id}` : '/admin/rooms', room ? 'PUT' : 'POST', {
+    return run(() => call(room ? `/admin/rooms/${room._id}` : '/admin/rooms', room ? 'PUT' : 'POST', {
       NAME: name, COST: cost, ROOM_COUNT: count, MAX_ADULTS: maxAdults,
       EXTRA_ADULT_ALLOWED: extraAllowed, EXTRA_ADULT_CHARGE: extraCharge,
       MAX_EXTRA_ADULTS: maxExtra,
@@ -298,6 +364,31 @@ export default function Admin() {
       confirmButtonText: 'Yes, delete', cancelButtonText: 'Keep',
     });
     if (result.isConfirmed) run(() => call('/admin/rooms/' + room._id, 'DELETE'), 'Room deleted');
+  }
+  async function deleteBooking(id) {
+    const result = await Swal.fire({
+      icon: 'warning', title: 'Delete this booking?',
+      text: 'This action cannot be undone.', showCancelButton: true,
+      confirmButtonText: 'Yes, delete', cancelButtonText: 'Keep',
+    });
+    if (!result.isConfirmed) return;
+    const deleted = await run(() => call('/admin/orders/' + id, 'DELETE'), 'Deleted');
+    if (deleted && bookingRows.length === 1 && bookingPage > 1) setBookingPage(bookingPage - 1);
+    else if (deleted) loadBookings();
+  }
+  async function deleteDashboardBooking(id) {
+    const result = await Swal.fire({
+      icon: 'warning', title: 'Delete this booking?',
+      text: 'This action cannot be undone.', showCancelButton: true,
+      confirmButtonText: 'Yes, delete', cancelButtonText: 'Keep',
+    });
+    if (!result.isConfirmed) return;
+    const deleted = await run(() => call('/admin/orders/' + id, 'DELETE'), 'Deleted');
+    if (deleted && dashboardRows.length === 1 && dashboardPage > 1) setDashboardPage(dashboardPage - 1);
+    else if (deleted) {
+      loadDashboardPage(token);
+      load(token);
+    }
   }
   const saveContent = (e) => {
     e.preventDefault();
@@ -370,26 +461,55 @@ export default function Admin() {
         <p role="status">{message}</p>
         {tab === 'Dashboard' && (
           <div className="stats">
-            {[['All bookings', data.orders.length], ['Upcoming', upcoming.length],
-              ['Check-in today', upcoming.filter((o) => iso(o.CUS_FROMDATE) === today).length],
-              ['Booked value', money(data.orders.reduce((s, o) => s + Number(o.CUS_TOTALAMT || 0), 0))]]
+            {[['All bookings', dashboardStats.allBookings], ['Upcoming', dashboardStats.upcoming],
+              ['Check-in today', dashboardStats.checkInToday],
+              ['Booked value', money(dashboardStats.bookedValue)]]
               .map(([l, v]) => <div key={l} className="panel">{l}<h2>{v}</h2></div>)}
           </div>
         )}
-        {tab === 'Bookings' && <input aria-label="Search bookings" placeholder="Search name or mobile" value={search} onChange={(e) => setSearch(e.target.value)} />}
+        {tab === 'Bookings' && <input aria-label="Search bookings" placeholder="Search name or mobile" value={search} onChange={(e) => {
+          setSearch(e.target.value);
+          setBookingPage(1);
+        }} />}
         {(tab === 'Dashboard' || tab === 'Bookings') && (
           <div className="scroll panel">
             <table>
               <thead><tr>{['Guest', 'Mobile', 'Room', 'Check-in', 'Check-out', 'Total', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>{list.map((o) => (
                 <tr key={o._id}>
-                  <td>{o.CUS_NAME}</td><td>{o.CUS_MOB}</td><td>{o.CUS_ROOMTYPE}</td>
+                  <td>{o.CUS_NAME}</td><td>{o.CUS_MOB}</td>
+                  <td>{data.rooms.find((r) => Number(r._id) === Number(o.CUS_ROOMTYPE))?.NAME || ['Whole Villa', 'Deluxe', 'Classic'][Number(o.CUS_ROOMTYPE) - 1] || o.CUS_ROOMTYPE}
+                    {' · '}{o.CUS_NOOFROOMS || 0} room{Number(o.CUS_NOOFROOMS) === 1 ? '' : 's'}</td>
                   <td>{o.CUS_FROMDATE}</td><td>{o.CUS_TODATE}</td><td>{money(o.CUS_TOTALAMT)}</td>
-                  <td>{remove('/admin/orders/' + o._id)}</td>
+                  <td>{tab === 'Bookings'
+                    ? <button type="button" className="booking-delete-button" onClick={() => deleteBooking(o._id)}>Delete</button>
+                    : <button type="button" className="booking-delete-button" onClick={() => deleteDashboardBooking(o._id)}>Delete</button>}</td>
                 </tr>
               ))}</tbody>
             </table>
             {!list.length && <p>No bookings found.</p>}
+          </div>
+        )}
+        {tab === 'Dashboard' && (
+          <div className="booking-pagination">
+            <p>Showing {dashboardStart}–{dashboardEnd} of {dashboardTotal}</p>
+            <div>
+              <button type="button" disabled={dashboardPage <= 1} onClick={() => setDashboardPage(dashboardPage - 1)}>Previous</button>
+              {Array.from({ length: dashboardPageCount }, (_, index) => index + 1).map((page) =>
+                <button type="button" key={page} className={page === dashboardPage ? 'on' : ''} onClick={() => setDashboardPage(page)}>{page}</button>)}
+              <button type="button" disabled={dashboardPage >= dashboardPageCount} onClick={() => setDashboardPage(dashboardPage + 1)}>Next</button>
+            </div>
+          </div>
+        )}
+        {tab === 'Bookings' && (
+          <div className="booking-pagination">
+            <p>Showing {bookingStart}–{bookingEnd} of {bookingTotal}</p>
+            <div>
+              <button type="button" disabled={bookingPage <= 1 || bookingLoading} onClick={() => setBookingPage(bookingPage - 1)}>Previous</button>
+              {Array.from({ length: bookingPageCount }, (_, index) => index + 1).map((page) =>
+                <button type="button" key={page} className={page === bookingPage ? 'on' : ''} disabled={bookingLoading} onClick={() => setBookingPage(page)}>{page}</button>)}
+              <button type="button" disabled={bookingPage >= bookingPageCount || bookingLoading} onClick={() => setBookingPage(bookingPage + 1)}>Next</button>
+            </div>
           </div>
         )}
         {tab === 'Rooms' && (
