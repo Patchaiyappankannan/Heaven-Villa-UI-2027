@@ -64,36 +64,18 @@ export default function Admin() {
       throw err;
     }
     const url = json.url.startsWith('http') ? json.url : apiUrl(json.url);
-    if (uploadTarget === 'offerImage') {
-      const facilities = data.facilities.split('\n').filter((l) => l.trim())
-        .map((l) => { const [name, ...rest] = l.split('|'); return [name.trim(), rest.join('|').trim()]; });
-      await call('/admin/content', 'PUT', {
-        facilities,
-        contact: data.contact,
-        images: data.images,
-        heroImages: data.heroImages,
-        offer: { ...data.offer, image: url },
-      });
-      localStorage.setItem('websiteContentRevision', String(Date.now()));
-    }
-    setData((current) => {
-      const images = { ...(current.images || defaults.images) };
-      if (uploadTarget === 'gallery') images.gallery = [...(images.gallery || []), url];
-      else if (uploadTarget === 'hero') {
-        return { ...current, images, heroImages: [...(current.heroImages || defaults.heroImages), url] };
-      }
-      else if (uploadTarget === 'offerImage') {
-        return { ...current, images, offer: { ...current.offer, image: url } };
-      }
-      else if (uploadTarget.startsWith('room')) {
-        images.rooms = { ...(images.rooms || defaults.images.rooms), [uploadTarget.slice(4)]: url };
-      } else images[uploadTarget] = url;
-      return { ...current, images };
-    });
+    const images = { ...(data.images || defaults.images) };
+    let heroImages = [...(data.heroImages || defaults.heroImages)];
+    let offer = { ...data.offer };
+    if (uploadTarget === 'gallery') images.gallery = [...(images.gallery || []), url];
+    else if (uploadTarget === 'hero') heroImages = [...heroImages, url];
+    else if (uploadTarget === 'offerImage') offer = { ...offer, image: url };
+    else if (uploadTarget.startsWith('room')) {
+      images.rooms = { ...(images.rooms || defaults.images.rooms), [uploadTarget.slice(4)]: url };
+    } else images[uploadTarget] = url;
+    setData((current) => ({ ...current, images, heroImages, offer }));
     setUploadFile(null);
-    setMessage(uploadTarget === 'offerImage'
-      ? 'Special offer image uploaded and published.'
-      : 'Image uploaded. Save website to publish.');
+    setMessage('Image uploaded. Save website to publish.');
   }
   async function load() {
     const [orders, rooms, content] = await Promise.all([call('/admin/orders'), call('/admin/rooms'), call('/content')]);
@@ -428,7 +410,7 @@ export default function Admin() {
             <label>End date<input type="date" value={data.offer.endDate || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, endDate: e.target.value } })} /></label>
             <label>Button text<input value={data.offer.buttonText || ''} onChange={(e) => setData({ ...data, offer: { ...data.offer, buttonText: e.target.value } })} /></label>
             </>}
-            <div className="hero-manager">
+            {uploadTarget === 'hero' && <div className="hero-manager">
               {(data.heroImages || []).map((src, index) => (
                 <div key={src + index} className="hero-manager-item">
                   <img src={src} alt={`Hero ${index + 1}`} />
@@ -450,7 +432,7 @@ export default function Admin() {
                   }}>Down</button>
                 </div>
               ))}
-            </div>
+            </div>}
             <button type="button" onClick={saveContent}>Save website</button>
           </div>
         )}
